@@ -4,7 +4,6 @@ with open("c:/Users/surod/Documents/quote.txt", "r", encoding="utf-8") as file:
     quote = file.read()
 
 words = quote.split()
-
 prwords = []
 for word in words:
     if len(word) > 2:
