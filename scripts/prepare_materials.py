@@ -17,7 +17,7 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 IN = ROOT / "incoming"
 OUT = ROOT / "prepared"
-PATTERN = re.compile(r"(?:\s*[·•|]\s*)?10\s*класс(?:\s*[·•|]\s*)?", re.IGNORECASE)
+PATTERN = re.compile(r"(?:\s*[·•|]\s*)?(?:10\s*класс|1\s*0\s*к\s*л\s*а\s*с\s*с)(?:\s*[·•|]\s*)?", re.IGNORECASE)
 TEXT_NS = {
     "pptx": "{http://schemas.openxmlformats.org/drawingml/2006/main}t",
     "docx": "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}t",
@@ -86,7 +86,7 @@ def redact_pdf(path: Path, output: Path):
     document = fitz.open(path)
     count = 0
     for page in document:
-        for term in ("10 КЛАСС", "10 класс", "10 Класс"):
+        for term in ("10 КЛАСС", "10 класс", "10 Класс", "1 0 К Л А С С"):
             for rect in page.search_for(term):
                 page.add_redact_annot(rect, fill=(1, 1, 1))
                 count += 1
