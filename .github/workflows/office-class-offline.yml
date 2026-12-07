@@ -1,0 +1,62 @@
+name: Build simple offline Office Class
+
+on:
+  push:
+    branches:
+      - office-class-offline
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  offline-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout presentations and app
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install LibreOffice for slide rendering
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libreoffice-impress poppler-utils
+      - name: Convert original PPTX decks and bundle videos
+        run: python offline/build.py
+      - name: Validate offline files
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile
+          root=Path("offline")
+          for n in range(1,14):
+              stem=f"{n:02}"
+              for folder,ext in (("slides",".pdf"),("pptx",".pptx"),("videos",".mp4")):
+                  path=root/folder/(stem+ext)
+                  assert path.is_file() and path.stat().st_size>1000,str(path)
+              with zipfile.ZipFile(root/"pptx"/(stem+".pptx")) as z:
+                  assert "[Content_Types].xml" in z.namelist()
+          print("All 13 lessons include a PDF presentation, PowerPoint original-layout copy and MP4 video.")
+          PY
+      - name: Create ready-to-open standalone archive
+        run: |
+          cd offline
+          zip -q -r ../office-class-offline.zip index.html data.js README.txt slides pptx videos
+          ls -lh ../office-class-offline.zip
+      - name: Upload finished app archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: office-class-ready
+          path: office-class-offline.zip
+          retention-days: 30
+      - name: Save finished offline files to GitHub
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add offline/slides/ offline/pptx/ offline/videos/
+          if ! git diff --cached --quiet; then
+            git commit -m "Bundle ready-to-open offline presentations and videos [skip ci]"
+            git push
+          fi
