@@ -1,7 +1,0 @@
-private/
-incoming/
-prepared/
-__pycache__/
-*.pyc
-.DS_Store
-.vscode/
