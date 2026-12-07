@@ -8,3 +8,11 @@
 .assignment-preview h3{margin:0 0 11px;color:#1c6241;font-size:17px;}
 .assignment-document{margin:0 0 15px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.65 Arial,Helvetica,sans-serif;color:#344f3d;max-width:100%;}
 @media(max-width:700px){.slide-text-page{padding:16px;max-height:550px}.source-slide-text,.assignment-document{font-size:12px}.assignment-preview{padding:13px}}
+
+/* Batch-import inventory for original slide decks. */
+.batch-manifest{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:16px}
+.batch-item{border:1px solid var(--border);background:#f9fbf9;border-radius:8px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px}
+.batch-item span{line-height:1.45;color:#294a36}
+.batch-item strong{white-space:nowrap;font-size:11px;color:#1b6b45}
+#batch-presentations{width:100%;max-width:100%}
+@media(max-width:750px){.batch-manifest{grid-template-columns:1fr}}
