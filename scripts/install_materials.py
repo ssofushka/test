@@ -24,7 +24,7 @@ KINDS = {"presentation": ("slides", ".pdf"),
          "template": ("template", ".ods"),
          "example": ("example", ".ods"),
          "topics": ("topics", ".pdf")}
-PAGES = {6: 18, 7: 17, 8: 18, 9: 18, 10: 19, 11: 21, 12: 20, 13: 16}
+PAGES = {1: 32, 2: 19, 3: 19, 4: 17, 5: 9, 6: 18, 7: 17, 8: 18, 9: 18, 10: 19, 11: 21, 12: 20, 13: 16}
 
 
 def find_file(root: Path, name: str) -> Path | None:
