@@ -10,7 +10,11 @@ import json
 import mimetypes
 import os
 import re
+import shutil
 import sqlite3
+import subprocess
+import tempfile
+import zipfile
 import time
 import uuid
 from datetime import datetime, timezone
@@ -31,14 +35,14 @@ MAX_STUDENT_FILE = 20 * 1024 * 1024
 MAX_MEDIA_FILE = 150 * 1024 * 1024
 STUDENT_EXTENSIONS = {".ods", ".xlsx", ".xls", ".pdf", ".zip"}
 MEDIA_EXTENSIONS = {
-    "slides": {".pdf"},
+    "slides": {".pdf", ".pptx"},
     "video": {".mp4"},
     "assignment": {".pdf"},
     "template": {".ods", ".xlsx"},
     "example": {".ods", ".xlsx"},
     "topics": {".pdf"},
 }
-KNOWN_PAGES = {7: 17, 10: 19, 11: 21, 12: 20, 13: 16}
+KNOWN_PAGES = {6: 18, 7: 17, 8: 18, 9: 18, 10: 19, 11: 21, 12: 20, 13: 16}
 TEACHER_TOKEN = os.environ.get("OFFICE_TEACHER_TOKEN", "").strip()
 
 
@@ -72,7 +76,7 @@ def load_media():
         index = {}
     # Pre-rendered course videos bundled with the web application.
     # An uploaded replacement in the teacher panel takes precedence.
-    for lesson_number in (7, 8):
+    for lesson_number in range(1, 14):
         item = MEDIA_ROOT / f"{lesson_number:02d}" / "video.mp4"
         if item.is_file():
             index.setdefault(str(lesson_number), {}).setdefault("video", {
@@ -277,15 +281,50 @@ class Handler(SimpleHTTPRequestHandler):
                         raise ValueError("Укажите от 1 до 200 слайдов.")
                 folder = MEDIA_ROOT / f"{lid:02d}"
                 folder.mkdir(parents=True, exist_ok=True)
-                name = kind + suffix
-                stored = folder / name
-                temp = folder / (name + ".upload")
-                temp.write_bytes(payload)
-                temp.replace(stored)
-                index = load_media()
-                entry = {"url": f"/media/{lid:02d}/{name}", "filename": filename}
-                if kind == "slides":
-                    entry["pages"] = pages or KNOWN_PAGES.get(lid)
+                if kind == "slides" and suffix == ".pptx":
+                    # Preserve the presentation layout; publish a PDF rendering for
+                    # browser paging and a sanitized PPTX for optional download.
+                    office = shutil.which("libreoffice") or shutil.which("soffice")
+                    if not office:
+                        raise ValueError("Для публикации PPTX установите LibreOffice или загрузите подготовленный PDF.")
+                    with tempfile.TemporaryDirectory(prefix="office-class-") as workdir:
+                        work = Path(workdir)
+                        incoming = work / "incoming.pptx"
+                        clean = work / "slides.pptx"
+                        incoming.write_bytes(payload)
+                        from scripts.prepare_materials import rewrite_office
+                        rewrite_office(incoming, clean, "pptx")
+                        result = subprocess.run(
+                            [office, "-env:UserInstallation=" + (work / "lo-profile").as_uri(),
+                             "--headless", "--convert-to", "pdf",
+                             "--outdir", str(work), str(clean)],
+                            capture_output=True, timeout=120, check=False,
+                        )
+                        pdf = work / "slides.pdf"
+                        if result.returncode or not pdf.is_file():
+                            raise ValueError("Не удалось преобразовать презентацию в PDF. Проверьте PPTX в LibreOffice.")
+                        pdf_target = folder / "slides.pdf"
+                        pptx_target = folder / "presentation.pptx"
+                        shutil.copyfile(pdf, pdf_target)
+                        shutil.copyfile(clean, pptx_target)
+                        with zipfile.ZipFile(clean) as archive:
+                            count = sum(bool(re.fullmatch(r"ppt/slides/slide[0-9]+\\.xml", name))
+                                        for name in archive.namelist())
+                    entry = {
+                        "url": f"/media/{lid:02d}/slides.pdf",
+                        "original_url": f"/media/{lid:02d}/presentation.pptx",
+                        "filename": filename,
+                        "pages": pages or count or KNOWN_PAGES.get(lid),
+                    }
+                else:
+                    name = kind + suffix
+                    stored = folder / name
+                    temp = folder / (name + ".upload")
+                    temp.write_bytes(payload)
+                    temp.replace(stored)
+                    entry = {"url": f"/media/{lid:02d}/{name}", "filename": filename}
+                    if kind == "slides":
+                        entry["pages"] = pages or KNOWN_PAGES.get(lid)
                 index.setdefault(str(lid), {})[kind] = entry
                 save_media(index)
                 return self.reply(201, {"filename": filename, "url": entry["url"]})
