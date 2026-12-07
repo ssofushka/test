@@ -325,6 +325,7 @@ class Handler(SimpleHTTPRequestHandler):
                     entry = {"url": f"/media/{lid:02d}/{name}", "filename": filename}
                     if kind == "slides":
                         entry["pages"] = pages or KNOWN_PAGES.get(lid)
+                index = load_media()
                 index.setdefault(str(lid), {})[kind] = entry
                 save_media(index)
                 return self.reply(201, {"filename": filename, "url": entry["url"]})
