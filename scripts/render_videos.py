@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render two instructional MP4 videos for Office Class.
+"""Render a distinct instructional MP4 video for each Office Class lesson.
 
 Python: Pillow; system: FFmpeg with libx264.
 Videos have no stage/scene labels or grade labels.
@@ -7,6 +7,7 @@ Videos have no stage/scene labels or grade labels.
 from __future__ import annotations
 
 import argparse
+import json
 import math
 import shutil
 import subprocess
@@ -16,7 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "prepared"
-W, H, FPS = 1280, 720, 24
+W, H, FPS = 1280, 720, 18
 COLORS = {
     "dark": "#0E2E1D",
     "green": "#1B6B45",
@@ -124,6 +125,32 @@ STORIES = {
 }
 
 
+
+def register_lessons():
+    """Load additional lesson scripts, keeping the original themed films 7 and 8."""
+    for filename in ("video_stories_01_06.json", "video_stories_09_13.json"):
+        entries = json.loads((ROOT / "scripts" / filename).read_text(encoding="utf-8"))
+        for number, item in entries.items():
+            STORIES[int(number)] = [
+                {
+                    "heading": step[0],
+                    "body": step[1],
+                    "formula": step[2],
+                    "headers": item["headers"],
+                    "rows": item["rows"],
+                }
+                for step in item["scenes"]
+            ]
+
+
+def fitted_font(draw, text, max_width, desired_size, bold=False):
+    for size in range(desired_size, 16, -2):
+        candidate = font(size, bold)
+        if draw.textbbox((0, 0), text, font=candidate)[2] <= max_width:
+            return candidate
+    return font(17, bold)
+
+
 def ease(t):
     t = min(1.0, max(0.0, t))
     return t * t * (3 - 2 * t)
@@ -137,11 +164,11 @@ def draw_frame(topic, scene_idx, local_t, total_t):
     d.rounded_rectangle((45, 37, 1235, 120), radius=27, fill=COLORS["mint"])
     d.rectangle((45, 83, 1235, 120), fill=COLORS["mint"])
     d.text((82, 70), "ОФИСНЫЕ ТЕХНОЛОГИИ  /  LIBREOFFICE CALC", font=F_20, fill=COLORS["green"])
-    d.text((82, 150), scene["heading"], font=F_42, fill=COLORS["ink"])
-    d.text((82, 224), scene["body"], font=F_20, fill=COLORS["muted"])
+    d.text((82, 150), scene["heading"], font=fitted_font(d, scene["heading"], 1050, 42, True), fill=COLORS["ink"])
+    d.text((82, 224), scene["body"], font=fitted_font(d, scene["body"], 1040, 23), fill=COLORS["muted"])
     d.rounded_rectangle((77, 272, 1200, 498), radius=15, fill=COLORS["mint"])
     d.rounded_rectangle((90, 286, 1187, 333), radius=9, fill=COLORS["green"])
-    headers = ("Наименование", "Цена", "Кол-во", "Сумма") if topic == 7 else ("Ученик", "Алгебра", "Физика", "История")
+    headers = scene.get("headers") or (("Наименование", "Цена", "Кол-во", "Сумма") if topic == 7 else ("Ученик", "Алгебра", "Физика", "История"))
     positions = [113, 530, 755, 965]
     for x, header in zip(positions, headers):
         d.text((x, 293), header, font=F_20, fill=COLORS["white"])
@@ -155,14 +182,14 @@ def draw_frame(topic, scene_idx, local_t, total_t):
             continue
         x_shift = int(38 * (1 - reveal))
         y = 341 + i * 36
-        if (topic == 7 and scene_idx == 1 and i == 0) or (topic == 8 and scene_idx == 3 and i == 2):
+        if (topic == 7 and scene_idx == 1 and i == 0) or (topic == 8 and scene_idx == 3 and i == 2) or (topic not in (7, 8) and scene_idx == 3 and i == 0):
             d.rounded_rectangle((99, y-3, 1170, y+33), radius=5, fill=COLORS["cream"])
         for x, val in zip(positions, row):
             d.text((x + x_shift, y), val, font=F_20, fill=COLORS["ink"])
     d.rounded_rectangle((77, 525, 1200, 624), radius=15, fill=COLORS["cream"])
     if local_t > .25:
         fraction = ease((local_t-.25) / .65)
-        d.text((104, 550), scene["formula"], font=F_33, fill=COLORS["green"])
+        d.text((104, 550), scene["formula"], font=fitted_font(d, scene["formula"], 1040, 33, True), fill=COLORS["green"])
         d.rounded_rectangle((105, 599, 105 + int(950 * fraction), 604), radius=2, fill=COLORS["gold"])
     # Subtle progress line; no "stage" or "scene" labels on screen.
     d.rounded_rectangle((77, 647, 1200, 653), radius=3, fill="#DCE8DF")
@@ -206,8 +233,9 @@ def render(topic, seconds_per_segment=5):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--lesson", type=int, choices=[7, 8])
+    register_lessons()
+    parser.add_argument("--lesson", type=int, choices=sorted(STORIES))
     args = parser.parse_args()
     init_fonts()
-    for number in [args.lesson] if args.lesson else [7, 8]:
+    for number in [args.lesson] if args.lesson else sorted(STORIES):
         render(number)
