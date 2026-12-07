@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office Class · Офисные технологии</title>
+<style>
+:root{--dark:#102f20;--forest:#165e3d;--mint:#e8f3ec;--paper:#fff;--line:#dce7df;--muted:#63776b;--gold:#dda14b}
+*{box-sizing:border-box}body{margin:0;background:#f6f9f7;color:#173b28;font:15px/1.5 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+button,a{font:inherit}button{cursor:pointer}a{color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #e8a43f;outline-offset:3px}
+.top{height:67px;background:var(--dark);color:white;display:flex;align-items:center;justify-content:space-between;padding:0 24px;gap:12px}
+.brand{font-size:20px;font-weight:850;letter-spacing:-.04em}.brand em{font-weight:400;font-style:normal;color:#a8cdb5}.top small{color:#aec8b8}
+.layout{display:grid;grid-template-columns:264px minmax(0,1fr);height:calc(100vh - 67px);min-height:630px}
+aside{overflow:auto;background:#edf4ef;border-right:1px solid var(--line);padding:19px 13px}
+aside h2{margin:0 7px 12px;color:#427257;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+.lessonlink{display:flex;align-items:start;gap:10px;width:100%;text-align:left;background:transparent;border:0;border-left:3px solid transparent;border-radius:6px;padding:12px 10px;color:#446950;line-height:1.35;font-size:13px}
+.lessonlink span{min-width:24px;color:#4a8361;font-weight:800;font-variant-numeric:tabular-nums}
+.lessonlink:hover{background:#e2eee6}
+.lessonlink.selected{background:#fff;border-left-color:var(--gold);color:var(--dark);font-weight:750;box-shadow:0 1px 5px #102e1d09}
+main{min-width:0;overflow:auto;padding:28px clamp(16px,3vw,48px)}
+.wrap{max-width:1130px;margin:0 auto}
+.cover{background:linear-gradient(112deg,#123823,#246a47);border-radius:20px;padding:clamp(25px,6vw,65px);color:white;display:flex;gap:25px;align-items:center;justify-content:space-between;overflow:hidden}
+.cover h1{font:700 clamp(38px,5vw,62px)/1.08 Georgia,serif;margin:14px 0}
+.cover p{color:#d8e7db;max-width:550px;margin:0 0 24px}
+.eyebrow{letter-spacing:.13em;color:#a8d7b4;font-weight:800;font-size:11px}
+.sheetart{flex:0 0 260px;transform:rotate(-8deg);background:#f4faf6;color:#124c30;border-radius:12px;padding:12px;box-shadow:0 20px 50px #001c0d55}
+.sheetart .sheethead{background:#b4d7bf;padding:11px;font-weight:800}
+.cells{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;background:#d1e4d7;padding:2px}
+.cells span{padding:10px 5px;background:white;font-size:12px;text-align:center}
+.cells span:nth-child(-n+4),.cells span:nth-last-child(-n+4){background:#e2f1e7;font-weight:750}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:7px;background:white;color:#185238;border:1px solid #d5e5da;padding:11px 16px;border-radius:9px;font-weight:700;font-size:13px}
+.button:hover{filter:brightness(.96)}.button.primary{background:var(--forest);color:white;border-color:var(--forest)}.button.light{background:white;color:var(--dark)}
+.button:disabled{opacity:.42;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:20px 0 35px}
+.tile{border:1px solid var(--line);background:white;text-align:left;border-radius:12px;padding:17px;min-height:145px;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.tile:hover{border-color:#8fbaa0;transform:translateY(-1px)}
+.tile small{font-weight:800;color:#2d8152}.tile strong{line-height:1.35;font-size:15px}.tile p{margin:0;font-size:12px;color:var(--muted)}
+.course-title{font:700 clamp(27px,4vw,36px)/1.2 Georgia,serif;color:#113922;margin:8px 0}
+.summary{color:#526f5c;margin:0 0 21px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:19px 0}
+.tab{padding:12px;border:1px solid var(--line);border-radius:9px;background:white;color:#37664a;font-weight:750;font-size:13px}
+.tab.active{background:#dff0e5;border-color:#86b79a;color:#153f29}
+.panel{padding:19px;border:1px solid var(--line);background:#fff;border-radius:13px}
+.panel h2{font-size:19px;margin:0 0 7px}
+.meta{color:var(--muted);font-size:12px;margin:0}
+.frame{margin:15px 0;background:#f4f7f5;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.frame iframe{display:block;width:100%;height:min(65vh,680px);min-height:340px;border:0;background:white}
+.controls{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.counter{font-size:13px;color:#64806c;font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:#657d6d;margin:13px 0 0}
+.video video{display:block;width:100%;background:#102e1d;border-radius:10px;max-height:68vh;margin:17px 0}
+.quiz-q{padding:18px 0;border-bottom:1px solid var(--line)}.quiz-q:last-of-type{border-bottom:0}
+.quiz-q strong{display:block;margin-bottom:12px}
+.answer{display:flex;gap:10px;align-items:start;border:1px solid var(--line);padding:12px;border-radius:8px;margin:6px 0;cursor:pointer}
+.answer:hover{border-color:#98bea5}.answer input{margin-top:4px;accent-color:var(--forest)}
+.good{background:#e7f4e9;color:#155d39;padding:12px;border-radius:9px;margin-top:12px}
+.warn{background:#fff3e1;color:#755225;padding:12px;border-radius:9px;margin-top:12px}
+.bottomnav{display:flex;justify-content:space-between;gap:10px;margin:18px 0 25px}
+@media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sheetart{display:none}.layout{grid-template-columns:210px minmax(0,1fr)}}
+@media(max-width:680px){.top{padding:0 14px}.top small{display:none}.layout{grid-template-columns:1fr;height:auto}aside{max-height:145px;display:flex;overflow-x:auto;padding:9px 5px;border-right:0;border-bottom:1px solid var(--line)}aside h2{display:none}.lessonlink{min-width:175px;font-size:12px}main{overflow:visible;padding:17px}.grid{grid-template-columns:1fr}.cover{padding:25px}.frame iframe{min-height:240px;height:53vh}.panel{padding:12px}}
+@media(prefers-reduced-motion:reduce){.tile{transform:none!important}}
+</style>
+<script src="data.js"></script>
+</head>
+<body>
+<header class="top"><div class="brand">▦ OFFICE <em>CLASS</em></div><small>Офисные технологии · LibreOffice Calc</small><button class="button" id="homeButton">⌂ Главная</button></header>
+<div class="layout"><aside id="sidebar"></aside><main><div class="wrap" id="content"></div></main></div>
+<script>
+(function(){
+"use strict";
+var data=window.OFFICE_CLASS_DATA;
+var lessons=data.lessons,quizzes=data.quizzes,side=document.getElementById("sidebar"),root=document.getElementById("content");
+var current=0,tab="slides",page=1;
+function num(id){return String(id).padStart(2,"0")}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function lesson(id){return lessons.filter(function(x){return x.id===id})[0]}
+function renderSidebar(){side.innerHTML="<h2>Содержание</h2>"+lessons.map(function(l){return '<button class="lessonlink '+(current===l.id?"selected":"")+'" data-lesson="'+l.id+'"><span>'+num(l.id)+'</span>'+esc(l.title)+'</button>'}).join("")}
+function home(){
+ current=0;renderSidebar();
+ var cells=["A","B","C","D","Товар","Цена","Кол-во","Сумма","Бумага","250","4","1000","Ручка","35","10","350"];
+ root.innerHTML='<section class="cover"><div><div class="eyebrow">ИНТЕРАКТИВНЫЙ УЧЕБНИК</div><h1>Офисные технологии</h1><p>Все занятия LibreOffice Calc в одном месте. Оригинальные презентации, короткие видеоуроки и задания для самопроверки.</p><button class="button light" data-lesson="1">Открыть первую тему →</button></div><div class="sheetart"><div class="sheethead">▦ Таблица расчётов</div><div class="cells">'+cells.map(function(v){return "<span>"+v+"</span>"}).join("")+'</div></div></section><h2 style="margin-top:28px">Темы курса</h2><div class="grid">'+lessons.map(function(l){return '<button class="tile" data-lesson="'+l.id+'"><small>ТЕМА '+num(l.id)+'</small><strong>'+esc(l.title)+'</strong><p>'+esc(l.description)+'</p></button>'}).join("")+'</div>';
+}
+function showLesson(id,keepTab){
+ if(!lesson(id))return;current=id;page=1;if(!keepTab)tab="slides";renderSidebar();renderLesson();document.querySelector("main").scrollTop=0;window.scrollTo(0,0);
+}
+function renderLesson(){
+ var l=lesson(current);
+ root.innerHTML='<div class="eyebrow" style="color:#348653">УРОК '+num(l.id)+' / 13</div><h1 class="course-title">'+esc(l.title)+'</h1><p class="summary">'+esc(l.description)+'</p><div class="tabs">'+[['slides','▣ Презентация'],['video','▷ Видеоурок'],['quiz','✓ Проверь себя']].map(function(a){return '<button class="tab '+(tab===a[0]?"active":"")+'" data-tab="'+a[0]+'">'+a[1]+'</button>'}).join("")+'</div><div id="panel"></div><div class="bottomnav"><button class="button" data-lesson="'+(l.id-1)+'" '+(l.id===1?"disabled":"")+'>← Предыдущая</button><button class="button primary" data-lesson="'+(l.id+1)+'" '+(l.id===13?"disabled":"")+'>Следующая →</button></div>';
+ renderPanel();
+}
+function renderPanel(){
+ var l=lesson(current);var p=document.getElementById("panel");if(!p)return;
+ if(tab==="slides"){
+  var src="slides/"+num(l.id)+".pdf#page="+page+"&toolbar=0&navpanes=0&view=FitH";
+  p.innerHTML='<section class="panel"><div class="controls"><div><h2>Презентация</h2><p class="meta">Оригинальное оформление слайдов · '+l.pages+' слайдов</p></div><div class="controls"><a class="button" href="slides/'+num(l.id)+'.pdf" target="_blank">Открыть PDF ↗</a><a class="button" href="pptx/'+num(l.id)+'.pptx" download>Скачать PPTX ↓</a></div></div><div class="frame"><iframe title="Слайды темы '+l.id+'" src="'+src+'"></iframe></div><div class="controls"><button class="button" data-page="-1" '+(page===1?"disabled":"")+'>← Назад</button><span class="counter">Слайд '+page+' / '+l.pages+'</span><button class="button primary" data-page="1" '+(page===l.pages?"disabled":"")+'>Далее →</button></div><p class="note">Если встроенный просмотр PDF не поддерживается браузером, нажми «Открыть PDF». Исходная презентация доступна по кнопке «Скачать PPTX».</p></section>';
+ }else if(tab==="video"){
+  p.innerHTML='<section class="panel video"><h2>Видеоурок</h2><p class="meta">Короткое объяснение темы с анимацией таблиц и формул.</p><video controls preload="metadata" playsinline src="videos/'+num(l.id)+'.mp4">Для просмотра открой файл MP4 из папки videos.</video><a class="button" href="videos/'+num(l.id)+'.mp4" download>Скачать видео ↓</a></section>';
+ }else{
+  var questions=quizzes[String(l.id)]||[];
+  p.innerHTML='<section class="panel"><h2>Проверь себя</h2><p class="meta">Выбери один ответ на каждый вопрос. Проверка работает без интернета.</p><form id="quizform">'+questions.map(function(q,i){return '<div class="quiz-q"><strong>'+(i+1)+'. '+esc(q[0])+'</strong>'+q[1].map(function(a,j){return '<label class="answer"><input type="radio" name="q'+i+'" value="'+j+'" required>'+esc(a)+'</label>'}).join("")+'</div>'}).join("")+'<button type="submit" class="button primary">Проверить ответы</button><div id="quizresult" aria-live="polite"></div></form></section>';
+ }
+}
+function goPage(delta){if(tab!=="slides"||!current)return;var l=lesson(current);var n=Math.max(1,Math.min(l.pages,page+delta));if(n===page)return;page=n;renderPanel()}
+document.getElementById("homeButton").onclick=home;
+document.addEventListener("click",function(e){
+ var b=e.target.closest("[data-lesson],[data-tab],[data-page]");if(!b)return;
+ if(b.hasAttribute("data-lesson")){var n=Number(b.getAttribute("data-lesson"));if(n>=1&&n<=13)showLesson(n);}
+ else if(b.hasAttribute("data-tab")){tab=b.getAttribute("data-tab");renderLesson();}
+ else if(b.hasAttribute("data-page"))goPage(Number(b.getAttribute("data-page")));
+});
+document.addEventListener("submit",function(e){
+ if(e.target.id!=="quizform")return;e.preventDefault();
+ var qs=quizzes[String(current)]||[];var score=0;
+ for(var i=0;i<qs.length;i++){var selected=e.target.querySelector('input[name="q'+i+'"]:checked');if(!selected){document.getElementById("quizresult").innerHTML='<div class="warn">Ответь на все вопросы.</div>';return}if(Number(selected.value)===qs[i][2])score++;}
+ var answer=document.getElementById("quizresult");answer.innerHTML='<div class="'+(score===qs.length?"good":"warn")+'">Правильных ответов: '+score+' из '+qs.length+'.</div>';
+ try{localStorage.setItem("office-class-quiz-"+current,String(score))}catch(err){}
+});
+document.addEventListener("keydown",function(e){if(!current||tab!=="slides"||e.target.matches("input,textarea"))return;if(e.key==="ArrowLeft")goPage(-1);if(e.key==="ArrowRight")goPage(1)});
+home();
+})();
+</script>
+</body></html>
