@@ -3,7 +3,7 @@
   const root=document.getElementById('root');
   const toastNode=document.getElementById('toast');
   const labels=[['theory','Теория'],['video','Видео'],['practice','Практика'],['check','Проверка']];
-  const counts={7:17,10:19,11:21,12:20,13:16};
+  const counts={1:32, 2:19, 3:19, 4:17, 5:9, 6:18, 7:17, 8:18, 9:18, 10:19, 11:21, 12:20, 13:16};
   const storeKey='office-class-progress-v2';
   const state={course:null,quizzes:{},media:{},id:7,tab:'theory',page:1,flip:false,teacherToken:sessionStorage.getItem('office_teacher_token')||'',progress:readProgress()};
   function readProgress(){try{return JSON.parse(localStorage.getItem(storeKey)||'{"done":{},"scores":{}}')}catch(e){return {done:{},scores:{}}}}
