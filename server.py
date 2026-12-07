@@ -42,7 +42,7 @@ MEDIA_EXTENSIONS = {
     "example": {".ods", ".xlsx"},
     "topics": {".pdf"},
 }
-KNOWN_PAGES = {6: 18, 7: 17, 8: 18, 9: 18, 10: 19, 11: 21, 12: 20, 13: 16}
+KNOWN_PAGES = {1: 32, 2: 19, 3: 19, 4: 17, 5: 9, 6: 18, 7: 17, 8: 18, 9: 18, 10: 19, 11: 21, 12: 20, 13: 16}
 TEACHER_TOKEN = os.environ.get("OFFICE_TEACHER_TOKEN", "").strip()
 
 
