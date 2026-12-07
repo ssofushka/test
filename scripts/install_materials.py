@@ -36,7 +36,7 @@ def find_file(root: Path, name: str) -> Path | None:
         return direct
     # PowerPoint downloads often arrive with (1), (2), etc. suffixes.
     expected = Path(name)
-    normalize = lambda stem: re.sub(r"\\(\\d+\\)$", "", stem).strip().casefold()
+    normalize = lambda stem: re.sub(r"\(\d+\)$", "", stem).strip().casefold()
     candidates = sorted(
         p for p in root.rglob("*")
         if p.is_file()
