@@ -65,10 +65,21 @@ def init_storage():
 
 def load_media():
     try:
-        value = json.loads(MEDIA_INDEX.read_text(encoding="utf-8"))
-        return value if isinstance(value, dict) else {}
+        index = json.loads(MEDIA_INDEX.read_text(encoding="utf-8"))
+        if not isinstance(index, dict):
+            index = {}
     except (OSError, ValueError):
-        return {}
+        index = {}
+    # Pre-rendered course videos bundled with the web application.
+    # An uploaded replacement in the teacher panel takes precedence.
+    for lesson_number in (7, 8):
+        item = MEDIA_ROOT / f"{lesson_number:02d}" / "video.mp4"
+        if item.is_file():
+            index.setdefault(str(lesson_number), {}).setdefault("video", {
+                "url": f"/media/{lesson_number:02d}/video.mp4",
+                "filename": f"Видеоурок {lesson_number}.mp4"
+            })
+    return index
 
 
 def save_media(value):
