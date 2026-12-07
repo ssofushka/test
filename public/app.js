@@ -118,6 +118,92 @@
     button.disabled=true;output.className='sub';output.textContent='Загрузка…';
     try{const fd=new FormData(form);const r=await fetch('/api/materials',{method:'POST',headers:{Authorization:'Bearer '+state.teacherToken},body:fd});const data=await r.json();if(!r.ok)throw Error(data.error||'Не удалось загрузить');state.media=await (await fetch('/api/media')).json();output.className='success';output.textContent='Материал опубликован: '+data.filename;form.querySelector('input[type=file]').value='';notify('Материал доступен в уроке')}catch(err){output.className='error';output.textContent=err.message}finally{button.disabled=false}
   }
+
+  function normalizePresentationFilename(name){
+    return String(name||'').normalize('NFC').toLowerCase()
+      .replace(/\s*\(\d+\)(?=\.pptx$)/i,'')
+      .replace(/\.pptx$/i,'').replace(/\s+/g,'');
+  }
+  async function uploadPresentationsBatch(){
+    const output=document.getElementById('batch-results');
+    const input=document.getElementById('batch-presentations');
+    const button=document.querySelector('[data-action="batch-presentations"]');
+    if(!output||!input||!button)return;
+    if(!state.teacherToken){
+      output.className='error';
+      output.textContent='Сначала войди в кабинет с ключом преподавателя.';
+      return;
+    }
+    const selected=[...input.files];
+    if(!selected.length){
+      output.className='error';
+      output.textContent='Выбери PPTX-файлы для загрузки.';
+      return;
+    }
+    const dictionary=new Map(state.course.lessons.map(l=>
+      [normalizePresentationFilename(l.source.presentation),l]
+    ));
+    const uploads=[],unknown=[],duplicate=[],seen=new Set();
+    for(const file of selected){
+      if(!/\.pptx$/i.test(file.name)){unknown.push(file.name);continue;}
+      const item=dictionary.get(normalizePresentationFilename(file.name));
+      if(!item){unknown.push(file.name);continue;}
+      if(seen.has(item.id)){duplicate.push(file.name);continue;}
+      seen.add(item.id);
+      uploads.push({lesson:item,file});
+    }
+    if(!uploads.length){
+      output.className='error';
+      output.textContent='Ни один файл не совпадает с названиями презентаций в курсе.';
+      return;
+    }
+    button.disabled=true;
+    input.disabled=true;
+    const successes=[],failures=[];
+    output.className='sub';
+    for(let i=0;i<uploads.length;i++){
+      const item=uploads[i];
+      output.textContent='Загружаю '+(i+1)+' из '+uploads.length+': '+item.file.name;
+      const body=new FormData();
+      body.append('lesson_id',String(item.lesson.id));
+      body.append('kind','slides');
+      body.append('file',item.file,item.file.name);
+      try{
+        const response=await fetch('/api/materials',{
+          method:'POST',
+          headers:{Authorization:'Bearer '+state.teacherToken},
+          body
+        });
+        const data=await response.json();
+        if(!response.ok)throw Error(data.error||'Ошибка сервера');
+        successes.push(item.lesson.id);
+      }catch(err){
+        failures.push(item.lesson.id+': '+err.message);
+      }
+    }
+    try{
+      const response=await fetch('/api/media');
+      if(response.ok)state.media=await response.json();
+    }catch(_){}
+    const missing=state.course.lessons.filter(l=>!media(l.id,'slides'));
+    let result='Успешно добавлено: '+successes.length+' из '+uploads.length+
+      '. Всего презентаций на сайте: '+(13-missing.length)+'/13.';
+    if(unknown.length)result+=' Не распознаны: '+unknown.join(', ')+'.';
+    if(duplicate.length)result+=' Повторы пропущены: '+duplicate.join(', ')+'.';
+    if(failures.length)result+=' Ошибки: '+failures.join('; ')+'.';
+    output.className=failures.length||unknown.length?'error':'success';
+    output.textContent=result;
+    const counter=document.getElementById('batch-counter');
+    if(counter)counter.textContent=(13-missing.length)+'/13 загружено';
+    const list=document.getElementById('batch-manifest');
+    if(list)list.innerHTML=state.course.lessons.map(l=>
+      '<div class="batch-item"><span>'+l.id+'. '+e(l.title)+'</span><strong>'+
+      (media(l.id,'slides')?'✓ Загружена':'Не загружена')+'</strong></div>'
+    ).join('');
+    button.disabled=false;
+    input.disabled=false;
+  }
+
   async function refreshSubmissions(){
     const view=document.getElementById('submissions');if(!view)return;view.textContent='Загрузка…';
     try{const r=await fetch('/api/submissions',{headers:{Authorization:'Bearer '+state.teacherToken}});const data=await r.json();if(!r.ok)throw Error(data.error||'Нет доступа');
@@ -136,6 +222,7 @@
     if(a==='next-page')flipTo(state.page+1);
     if(a==='toggle-done'){state.progress.done[state.id]=!state.progress.done[state.id];saveProgress();render();notify(state.progress.done[state.id]?'Тема отмечена пройденной':'Отметка снята')}
     if(a==='save-token'){state.teacherToken=document.getElementById('token').value.trim();sessionStorage.setItem('office_teacher_token',state.teacherToken);refreshSubmissions()}
+    if(a==='batch-presentations')uploadPresentationsBatch();
     if(a==='refresh-submissions')refreshSubmissions();
     if(a==='download-submission')downloadSubmission(b.dataset.id);
   });
