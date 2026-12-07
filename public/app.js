@@ -5,7 +5,7 @@
   const labels=[['theory','Теория'],['video','Видео'],['practice','Практика'],['check','Проверка']];
   const counts={7:17,10:19,11:21,12:20,13:16};
   const storeKey='office-class-progress-v2';
-  const state={course:null,quizzes:{},media:{},id:7,tab:'theory',page:1,flip:false,teacherToken:sessionStorage.getItem('office_teacher_token')||'',progress:readProgress()};
+  const state={course:null,quizzes:{},media:{},id:7,tab:'theory',page:1,flip:false,teacherToken:sessionStorage.getItem('office_teacher_token')||'',slidesText:{},practiceText:{},progress:readProgress()};
   function readProgress(){try{return JSON.parse(localStorage.getItem(storeKey)||'{"done":{},"scores":{}}')}catch(e){return {done:{},scores:{}}}}
   function saveProgress(){localStorage.setItem(storeKey,JSON.stringify(state.progress))}
   function e(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','"':'&#39;'}[c]))}
@@ -22,6 +22,18 @@
       state.course=await responses[0].json();
       state.quizzes=await responses[1].json();
       state.media=responses[2].ok?await responses[2].json():{};
+      // Source-backed text previews while original PDF slide decks are prepared.
+      const contentFiles=[
+        '/data/slide-text.json','/data/slides-09.json',
+        '/data/practice-text-06-07.json','/data/practice-text-08-09.json',
+        '/data/practice-text-10-11.json','/data/practice-text-12-13.json'
+      ];
+      const loaded=await Promise.all(contentFiles.map(async url=>{
+        try{const response=await fetch(url);return response.ok?await response.json():null}catch(_){return null}
+      }));
+      state.slidesText=loaded[0]||{};
+      if(Array.isArray(loaded[1]))state.slidesText['9']=loaded[1];
+      state.practiceText=Object.assign({},...(loaded.slice(2).filter(Boolean)));
       render();
     }catch(error){root.innerHTML='<div class="wrap"><div class="error">Не удалось загрузить сайт: '+e(error.message)+'. Запустите python server.py из папки проекта.</div></div>'}
   }
@@ -43,9 +55,16 @@
   function missing(heading,description){return '<div class="empty"><h3>'+e(heading)+'</h3><p>'+e(description)+'</p></div>'}
   function theoryView(l){
     const deck=media(l.id,'slides');
-    const pageMax=deck?.pages||counts[l.id]||null;
-    const frame=deck?'<div id="pdf-paper" class="pdf-paper"><iframe title="Презентация: '+e(l.title)+'" src="'+e(deck.url)+'#page='+state.page+'&toolbar=0&view=FitH"></iframe></div>':missing('Презентация готовится к публикации','Исходный материал: '+l.source.presentation+'. Преподаватель может загрузить PDF в панели управления.');
-    return '<section class="panel"><div class="row between"><div><h2>Теоретический материал</h2><p class="sub">Оригинальные слайды с плавным перелистыванием страниц.</p></div>'+(deck?'<a class="btn btn-small" target="_blank" rel="noopener" href="'+e(deck.url)+'">Открыть PDF ↗</a>':'')+'</div><div class="pdf-stage">'+frame+'</div><div class="row between"><button class="btn" data-action="prev-page" '+(!deck||state.page===1?'disabled':'')+'>← Назад</button><span class="sub">'+(deck?'Слайд '+state.page+(pageMax?' из '+pageMax:''):'Презентация ещё не загружена')+'</span><button class="btn btn-primary" data-action="next-page" '+(!deck||(pageMax&&state.page>=pageMax)?'disabled':'')+'>Вперёд →</button></div><p class="note-small" style="margin-top:17px">Для показа слайдов используется PDF-копия оригинальной презентации. Формулы, схемы и таблицы сохраняются в её оформлении.</p></section>';
+    const pages=state.slidesText[String(l.id)]||[];
+    const pageMax=deck?.pages||pages.length||counts[l.id]||null;
+    const sourcePage=pages.length
+      ? '<div id="pdf-paper" class="pdf-paper slide-text-page"><div class="slide-source-kicker">ПРЕЗЕНТАЦИЯ · ТЕМА '+l.id+' · СЛАЙД '+state.page+' ИЗ '+pages.length+'</div><pre class="source-slide-text">'+e(pages[state.page-1]||'')+'</pre></div>'
+      : missing('Презентация готовится к публикации','Исходный материал: '+l.source.presentation+'. Преподаватель может загрузить PDF в панели управления.');
+    const frame=deck
+      ? '<div id="pdf-paper" class="pdf-paper"><iframe title="Презентация: '+e(l.title)+'" src="'+e(deck.url)+'#page='+state.page+'&toolbar=0&view=FitH"></iframe></div>'
+      : sourcePage;
+    const available=!!deck||pages.length>0;
+    return '<section class="panel"><div class="row between"><div><h2>Теоретический материал</h2><p class="sub">'+(deck?'Оригинальные слайды с анимированным перелистыванием.':pages.length?'Текст слайдов из загруженной презентации.':'Материалы урока готовятся к публикации.')+'</p></div>'+(deck?'<a class="btn btn-small" target="_blank" rel="noopener" href="'+e(deck.url)+'">Открыть PDF ↗</a>':'')+'</div><div class="pdf-stage">'+frame+'</div><div class="row between"><button class="btn" data-action="prev-page" '+(!available||state.page===1?'disabled':'')+'>← Назад</button><span class="sub">'+(available?'Слайд '+state.page+(pageMax?' из '+pageMax:''):'Презентация пока недоступна')+'</span><button class="btn btn-primary" data-action="next-page" '+(!available||(pageMax&&state.page>=pageMax)?'disabled':'')+'>Вперёд →</button></div><p class="note-small" style="margin-top:17px">'+(deck?'Открыта PDF-копия оригинальной презентации.':'Это текстовая версия слайдов, извлечённая из презентации. Чтобы увидеть оригинальное оформление, нужно добавить PDF-копию в кабинет преподавателя.')+'</p></section>';
   }
   function videoView(l){
     const video=media(l.id,'video');
@@ -58,7 +77,9 @@
   }
   function practiceView(l){
     const r=media(l.id,'assignment');
-    return '<section class="panel"><h2>Практическая работа</h2><p class="sub">Изучи условие и скачай файл-заготовку. Выполненную работу можно отправить в разделе «Проверка».</p><div class="files">'+fileCard(l,'assignment','Условие задания','PDF')+fileCard(l,'template','Файл-заготовка','ODS')+fileCard(l,'example','Файл-образец','ODS')+(l.id===13?fileCard(l,'topics','Банк тем проекта','PDF'):'')+'</div>'+(r?'<div class="pdf-stage"><div class="pdf-paper"><iframe title="Задание" src="'+e(r.url)+'#toolbar=0"></iframe></div></div>':'<div class="notice">Файлы для этой темы ещё не опубликованы. Название исходного задания: '+e(l.source.assignment||'см. материалы курса')+'.</div>')+'</section>';
+    const docs=state.practiceText[String(l.id)]||[];
+    const preview=docs.length?'<div class="assignment-preview"><h3>Условие практикума</h3>'+docs.map(p=>'<pre class="assignment-document">'+e(p)+'</pre>').join('')+'</div>':'';
+    return '<section class="panel"><h2>Практическая работа</h2><p class="sub">Изучи условие и скачай файл-заготовку. Выполненную работу отправь в разделе «Проверка».</p><div class="files">'+fileCard(l,'assignment','Условие задания','PDF')+fileCard(l,'template','Файл-заготовка','ODS')+fileCard(l,'example','Файл-образец','ODS')+(l.id===13?fileCard(l,'topics','Банк тем проекта','PDF'):'')+'</div>'+(r?'<div class="pdf-stage"><div class="pdf-paper"><iframe title="Задание" src="'+e(r.url)+'#toolbar=0"></iframe></div></div>':preview||'<div class="notice">Файлы для этой темы ещё не опубликованы. Название исходного задания: '+e(l.source.assignment||'см. материалы курса')+'.</div>')+(preview&&!r?'<p class="note-small">Текст получен из исходного PDF. Для получения файла с исходным оформлением воспользуйся ссылкой после его публикации преподавателем.</p>':'')+'</section>';
   }
   function checkingView(l){
     const q=state.quizzes[String(l.id)]||[];
@@ -77,8 +98,9 @@
     root.innerHTML='<div class="wrap"><h2>Страница не найдена</h2><p><a class="text-link" href="#/">На главную</a></p></div>';
   }
   function flipTo(page){
-    if(state.flip||!media(state.id,'slides'))return;
-    const max=media(state.id,'slides')?.pages||counts[state.id]||200;
+    const slides=state.slidesText[String(state.id)]||[];
+    if(state.flip||(!media(state.id,'slides')&&!slides.length))return;
+    const max=media(state.id,'slides')?.pages||slides.length||counts[state.id]||200;
     if(page<1||page>max||page===state.page)return;
     const target=document.getElementById('pdf-paper');
     if(!target)return;
