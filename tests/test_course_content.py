@@ -41,7 +41,8 @@ class CurriculumTest(unittest.TestCase):
         for basename in ("practice-text-06-07.json", "practice-text-08-09.json",
                          "practice-text-10-11.json", "practice-text-12-13.json"):
             assignments.update(read_json(basename))
-        self.assertEqual(set(assignments), {str(i) for i in range(6, 14)})
+        self.assertEqual({key for key in assignments if key.isdigit()}, {str(i) for i in range(6, 14)})
+        self.assertIn("13-topics", assignments)
         self.assertTrue(all(all(isinstance(p, str) and p for p in doc)
                             for doc in assignments.values()))
 
