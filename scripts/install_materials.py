@@ -8,6 +8,7 @@ Run scripts/prepare_materials.py first to sanitize public copies.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sys
 import zipfile
@@ -33,9 +34,16 @@ def find_file(root: Path, name: str) -> Path | None:
     direct = root / name
     if direct.is_file():
         return direct
-    matches = sorted(root.rglob(name))
-    return next((p for p in matches if p.is_file()), None)
-
+    # PowerPoint downloads often arrive with (1), (2), etc. suffixes.
+    expected = Path(name)
+    normalize = lambda stem: re.sub(r"\\(\\d+\\)$", "", stem).strip().casefold()
+    candidates = sorted(
+        p for p in root.rglob("*")
+        if p.is_file()
+        and p.suffix.lower() == expected.suffix.lower()
+        and normalize(p.stem) == normalize(expected.stem)
+    )
+    return candidates[0] if candidates else None
 
 def source_for(kind: str, original: str) -> Path | None:
     if not original:
@@ -72,8 +80,13 @@ def install() -> int:
             shutil.copyfile(source, dest)
             record = {"url": f"/media/{num:02d}/{dest.name}",
                       "filename": filename if kind != "slides" else source.name}
-            if kind == "slides" and num in PAGES:
-                record["pages"] = PAGES[num]
+            if kind == "slides":
+                original_pptx = find_file(PREPARED, filename)
+                if original_pptx and original_pptx.suffix.lower() == ".pptx":
+                    shutil.copyfile(original_pptx, dest_dir / "presentation.pptx")
+                    record["original_url"] = f"/media/{num:02d}/presentation.pptx"
+                if num in PAGES:
+                    record["pages"] = PAGES[num]
             index.setdefault(str(num), {})[kind] = record
             total += 1
     INDEX.parent.mkdir(parents=True, exist_ok=True)
