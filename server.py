@@ -286,6 +286,12 @@ class Handler(SimpleHTTPRequestHandler):
                     # browser paging and a sanitized PPTX for optional download.
                     office = shutil.which("libreoffice") or shutil.which("soffice")
                     if not office:
+                        for candidate in ("/Applications/LibreOffice.app/Contents/MacOS/soffice",
+                                          "C:\\Program Files\\LibreOffice\\program\\soffice.exe"):
+                            if Path(candidate).is_file():
+                                office = candidate
+                                break
+                    if not office:
                         raise ValueError("Для публикации PPTX установите LibreOffice или загрузите подготовленный PDF.")
                     with tempfile.TemporaryDirectory(prefix="office-class-") as workdir:
                         work = Path(workdir)
