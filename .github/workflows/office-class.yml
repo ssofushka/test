@@ -6,6 +6,9 @@ on:
       - office-class-course
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   verify-and-render:
     runs-on: ubuntu-latest
@@ -24,9 +27,23 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
       - name: Render two example video lessons
         run: python scripts/render_videos.py
+      - name: Add video files to website
+        run: |
+          mkdir -p public/media/07 public/media/08
+          cp prepared/video-07.mp4 public/media/07/video.mp4
+          cp prepared/video-08.mp4 public/media/08/video.mp4
       - name: Upload video lessons
         uses: actions/upload-artifact@v4
         with:
           name: office-class-video-lessons
           path: prepared/video-*.mp4
           retention-days: 7
+      - name: Commit website videos
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/media/07/video.mp4 public/media/08/video.mp4
+          if ! git diff --cached --quiet; then
+            git commit -m "Bundle animated lesson videos [skip ci]"
+            git push
+          fi
