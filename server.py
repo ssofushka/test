@@ -308,7 +308,7 @@ class Handler(SimpleHTTPRequestHandler):
                         shutil.copyfile(pdf, pdf_target)
                         shutil.copyfile(clean, pptx_target)
                         with zipfile.ZipFile(clean) as archive:
-                            count = sum(bool(re.fullmatch(r"ppt/slides/slide[0-9]+\\.xml", name))
+                            count = sum(bool(re.fullmatch(r"ppt/slides/slide[0-9]+\.xml", name))
                                         for name in archive.namelist())
                     entry = {
                         "url": f"/media/{lid:02d}/slides.pdf",
