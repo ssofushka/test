@@ -1,0 +1,30 @@
+name: Office Class — tests and video lessons
+
+on:
+  push:
+    branches:
+      - office-class-course
+  workflow_dispatch:
+
+jobs:
+  verify-and-render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the course project
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run server tests
+        run: python -m unittest discover -s tests -v
+      - name: Install video rendering dependency
+        run: python -m pip install Pillow
+      - name: Render two example video lessons
+        run: python scripts/render_videos.py
+      - name: Upload video lessons
+        uses: actions/upload-artifact@v4
+        with:
+          name: office-class-video-lessons
+          path: prepared/video-*.mp4
+          retention-days: 7
