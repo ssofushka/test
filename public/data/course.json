@@ -94,9 +94,9 @@
       "description": "Обработка диапазонов и вычисления без промежуточного столбца.",
       "source": {
         "presentation": "Тема-6_Презентация_LibreOffice.pptx",
-        "assignment": "",
-        "template": "",
-        "example": ""
+        "assignment": "Практикум_Закупка_задание(2).pdf",
+        "template": "Закупка_ЗАГОТОВКА(1).ods",
+        "example": "Закупка_ОБРАЗЕЦ(1).ods"
       },
       "sections": [
         "Теория",
@@ -111,9 +111,9 @@
       "description": "Сумма произведений, условия как множители и анализ продаж школьного буфета.",
       "source": {
         "presentation": "Тема-7_Презентация_LibreOffice.pptx",
-        "assignment": "",
-        "template": "",
-        "example": ""
+        "assignment": "Практикум_Буфет_задание.pdf",
+        "template": "Буфет_ЗАГОТОВКА.ods",
+        "example": "Буфет_ОБРАЗЕЦ.ods"
       },
       "sections": [
         "Теория",
@@ -128,9 +128,9 @@
       "description": "Двусторонний поиск: строка, столбец и извлечение оценки.",
       "source": {
         "presentation": "Тема-8_Презентация_LibreOffice.pptx",
-        "assignment": "",
-        "template": "",
-        "example": ""
+        "assignment": "Практикум_Оценки_задание.pdf",
+        "template": "Оценки_ЗАГОТОВКА.ods",
+        "example": "Оценки_ОБРАЗЕЦ.ods"
       },
       "sections": [
         "Теория",
@@ -145,9 +145,9 @@
       "description": "Подбор параметра, проверка ввода и защита вычислений.",
       "source": {
         "presentation": "Темы-9-10_Презентация_LibreOffice.pptx",
-        "assignment": "",
-        "template": "",
-        "example": ""
+        "assignment": "Практикум_Накопления_задание.pdf",
+        "template": "Накопления_ЗАГОТОВКА.ods",
+        "example": "Накопления_ОБРАЗЕЦ.ods"
       },
       "sections": [
         "Теория",
@@ -215,7 +215,8 @@
         "presentation": "Урок-4_Проект-Дашборд_условия-и-критерии.pptx",
         "assignment": "Проект-Дашборд_условия-и-критерии.pdf",
         "template": "Дашборд_ШАБЛОН.ods",
-        "example": ""
+        "example": "",
+        "topics": "Проект-Дашборд_банк-тем.pdf"
       },
       "sections": [
         "Теория",
