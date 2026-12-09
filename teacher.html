@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Работы учащихся · Office Class</title>
+<style>
+:root{--dark:#102f20;--green:#165e3d;--line:#dce7df;--paper:#fff;--muted:#60796b}
+*{box-sizing:border-box}body{margin:0;background:#f6f9f7;color:#173b28;font:15px/1.5 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+header{background:var(--dark);padding:17px max(16px,5vw);color:white;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header a{color:white;text-decoration:none;font-weight:800}
+main{max-width:1120px;padding:24px 16px 70px;margin:auto}
+h1{font:700 clamp(28px,4vw,36px)/1.18 Georgia,serif;margin:5px 0 10px}
+h2{font-size:19px;margin:0 0 12px}
+.muted{color:var(--muted);font-size:13px}
+.panel{padding:22px;border-radius:14px;background:white;border:1px solid var(--line);margin:18px 0}
+img.ico{width:24px;height:24px;vertical-align:middle}
+label{display:block;font-weight:700;font-size:13px;margin:10px 0 7px}
+input{padding:12px 13px;border:1px solid #aebfb4;border-radius:8px;width:100%;max-width:400px;font:inherit}
+button{border:0;border-radius:8px;background:var(--green);color:white;font-weight:750;padding:12px 17px;cursor:pointer;font:inherit}
+button:disabled{opacity:.5;cursor:default}
+button.secondary{color:var(--green);background:#e8f3ec}
+button.small{font-size:13px;padding:8px 11px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.notice{color:#7b4520;background:#fff2e4;border-radius:8px;padding:11px 13px;margin-top:12px}
+.ok{color:#145c35;background:#e8f4eb;border-radius:8px;padding:11px 13px;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:650px}
+th,td{text-align:left;padding:13px 10px;border-bottom:1px solid #e6eee8}
+th{background:#edf5ee;color:#315b40}
+tr:hover td{background:#f9fbf9}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
+.hidden{display:none!important}
+@media(max-width:600px){.panel{padding:15px}}
+</style></head>
+<body>
+<header><a href="index.html">← Office Class</a><span>Кабинет преподавателя</span></header>
+<main><div class="row"><img class="ico" src="assets/icons/check.svg" alt=""><h1>Работы учащихся</h1></div>
+<p class="muted">Список отправленных файлов доступен только с ключом преподавателя. Файлы хранятся на сервере отдельно от публичного сайта.</p>
+<section class="panel" id="authPanel">
+<h2>Доступ преподавателя</h2>
+<form id="authForm">
+<label for="token">Ключ доступа</label><input id="token" type="password" autocomplete="off" required placeholder="Ключ из настроек сервера">
+<div class="row" style="margin-top:15px"><button type="submit">Открыть работы</button></div>
+</form>
+<div id="authNotice" aria-live="polite"></div>
+</section>
+<section class="panel hidden" id="resultsPanel">
+<div class="row" style="justify-content:space-between"><h2>Присланные работы</h2><div class="row"><button id="refresh" class="secondary">Обновить</button><button id="logout" class="secondary">Выйти</button></div></div>
+<p id="count" class="muted"></p><div class="tablewrap"><table><thead><tr><th>Тема</th><th>Ученик</th><th>Группа</th><th>Файл</th><th>Дата и время (UTC)</th><th>Скачать</th></tr></thead><tbody id="results"></tbody></table></div>
+<div id="resultsNotice" aria-live="polite"></div>
+</section></main>
+<script>
+(function(){
+"use strict";
+var secret="";
+var form=document.getElementById("authForm"),notice=document.getElementById("authNotice"),panel=document.getElementById("resultsPanel"),results=document.getElementById("results");
+function escape(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+async function request(path){return fetch(path,{headers:{"Authorization":"Bearer "+secret},cache:"no-store"})}
+function message(area,text,bad){area.innerHTML='<div class="'+(bad?"notice":"ok")+'">'+escape(text)+'</div>'}
+async function load(){
+ try{var r=await request("api/submissions");var d=await r.json();if(!r.ok)throw Error(d.error||"Ошибка подключения");
+ document.getElementById("authPanel").classList.add("hidden");panel.classList.remove("hidden");
+ document.getElementById("count").textContent="Получено работ: "+d.length;
+ results.innerHTML=d.map(function(x){return '<tr><td>'+escape(x.lesson)+'</td><td>'+escape(x.student)+'</td><td>'+escape(x.group_name)+'</td><td>'+escape(x.filename)+'</td><td>'+escape(x.created_at.replace("T"," ").replace("+00:00",""))+'</td><td><button class="small" data-file="'+escape(x.id)+'" data-name="'+escape(x.filename)+'">Скачать</button></td></tr>'}).join("")||'<tr><td colspan="6">Пока ни одной отправленной работы.</td></tr>';
+ notice.innerHTML="";document.getElementById("resultsNotice").innerHTML="";
+ }catch(e){message(notice,"Не удалось открыть список: "+e.message+". Проверь ключ и запусти сервер сайта.",true)}
+}
+form.addEventListener("submit",function(e){e.preventDefault();secret=document.getElementById("token").value.trim();load()});
+document.getElementById("refresh").addEventListener("click",load);
+document.getElementById("logout").addEventListener("click",function(){secret="";document.getElementById("token").value="";panel.classList.add("hidden");document.getElementById("authPanel").classList.remove("hidden");results.innerHTML="";notice.innerHTML=""});
+results.addEventListener("click",async function(e){
+ var button=e.target.closest("[data-file]");if(!button)return;button.disabled=true;
+ try{var r=await request("api/submissions/"+button.dataset.file+"/file");
+ if(!r.ok){var d=await r.json();throw Error(d.error||"Не удалось скачать")}
+ var blob=await r.blob();var url=URL.createObjectURL(blob);var a=document.createElement("a");
+ a.href=url;a.download=button.dataset.name||"work.ods";document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url)},1000)
+ }catch(err){message(document.getElementById("resultsNotice"),err.message,true)}finally{button.disabled=false}
+});
+})();
+</script>
+</body></html>
