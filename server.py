@@ -30,7 +30,11 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit, unquote
 
 ROOT = Path(__file__).resolve().parent
-STORAGE = Path(os.environ.get("OFFICE_DATA_DIR", str(ROOT.parent / ".office-class-private"))).expanduser().resolve()
+DEMO_MODE = os.environ.get("OFFICE_DEMO_MODE", "0") == "1"
+DEMO_LOGIN = "teacher-demo"
+DEMO_PASSWORD = "DemoTeacher2026!"
+DATA_DEFAULT = ".office-class-demo-private" if DEMO_MODE else ".office-class-private"
+STORAGE = Path(os.environ.get("OFFICE_DATA_DIR", str(ROOT.parent / DATA_DEFAULT))).expanduser().resolve()
 UPLOADS = STORAGE / "uploads"
 DATABASE = STORAGE / "submissions.sqlite3"
 MAX_UPLOAD = 20 * 1024 * 1024
@@ -39,8 +43,8 @@ PASSWORD_ITERATIONS = 260000
 SESSION_LIFETIME = 12 * 3600
 COOKIE_NAME = "office_class_session"
 SECURE_COOKIES = os.environ.get("OFFICE_SECURE_COOKIES", "0") == "1"
-ADMIN_USERNAME = os.environ.get("OFFICE_ADMIN_USERNAME", "").strip()
-ADMIN_PASSWORD = os.environ.get("OFFICE_ADMIN_PASSWORD", "")
+ADMIN_USERNAME = os.environ.get("OFFICE_ADMIN_USERNAME", DEMO_LOGIN if DEMO_MODE else "").strip()
+ADMIN_PASSWORD = os.environ.get("OFFICE_ADMIN_PASSWORD", DEMO_PASSWORD if DEMO_MODE else "")
 INTERNAL_PREFIXES = ("/.git/", "/.github/", "/scripts/", "/tests/", "/private/")
 INTERNAL_FILES = {"/server.py", "/.env", "/assets/lab-original.zip"}
 
@@ -284,6 +288,19 @@ class Handler(SimpleHTTPRequestHandler):
             attempts.append(now)
         return True
 
+    def send_private_resource(self, file, filename):
+        if not file.is_file():
+            return self.respond(404, {"error": "Материал не найден."})
+        contents = file.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/vnd.oasis.opendocument.spreadsheet")
+        self.send_header("Content-Disposition",
+                         "attachment; filename*=UTF-8''" + quote(filename, safe=""))
+        self.send_header("Content-Length", str(len(contents)))
+        self.send_header("Cache-Control", "private, no-store")
+        self.end_headers()
+        self.wfile.write(contents)
+
     def do_GET(self):
         path = unquote(urlsplit(self.path).path)
         if path == "/api/health":
@@ -292,6 +309,17 @@ class Handler(SimpleHTTPRequestHandler):
             actor = self.require()
             if actor is None: return
             return self.respond(200, {"user": public_user(actor), "csrf_token": actor["csrf"]})
+        example = re.fullmatch(r"/api/examples/(0[1-9]|1[0-2]|05-v[12])\.ods", path)
+        if example:
+            teacher = self.require("teacher")
+            if teacher is None: return
+            return self.send_private_resource(ROOT / "examples" / (example.group(1) + ".ods"),
+                                              "образец_" + example.group(1) + ".ods")
+        if path == "/api/teacher/assessment-sheet":
+            teacher = self.require("teacher")
+            if teacher is None: return
+            return self.send_private_resource(ROOT / "teacher" / "assessment-sheet.ods",
+                                              "Оценочный_лист.ods")
         if path == "/api/students":
             teacher = self.require("teacher")
             if teacher is None: return
@@ -343,6 +371,8 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/api/"):
             return self.respond(404, {"error": "Адрес API не найден."})
         if (path in INTERNAL_FILES
+                or path.startswith("/examples/")
+                or path == "/teacher/assessment-sheet.ods"
                 or any(path.startswith(prefix) for prefix in INTERNAL_PREFIXES)
                 or path.startswith("/.office-class-private/")):
             return self.respond(404, {"error": "Не найдено."})
@@ -494,6 +524,8 @@ class Handler(SimpleHTTPRequestHandler):
         return self.respond(404, {"error": "Неизвестная операция."})
 
 def create_server(host="127.0.0.1", port=8000):
+    if DEMO_MODE and host not in ("127.0.0.1", "::1", "localhost"):
+        raise RuntimeError("Тестовый аккаунт разрешён только на локальном компьютере.")
     init_storage()
     server = ThreadingHTTPServer((host, port), Handler)
     server.attempt_lock = threading.Lock()
@@ -505,7 +537,12 @@ def main():
     port = int(os.environ.get("OFFICE_PORT", "8000"))
     server = create_server(host, port)
     print("Office Class: http://%s:%d" % (host, server.server_port))
-    print("Начальный логин преподавателя задаётся переменными OFFICE_ADMIN_USERNAME/PASSWORD.")
+    if DEMO_MODE:
+        print("ЛОКАЛЬНЫЙ ДЕМО-РЕЖИМ: вход преподавателя %s / %s" %
+              (DEMO_LOGIN, DEMO_PASSWORD))
+        print("Не используйте демонстрационный аккаунт на публичном сайте.")
+    else:
+        print("Начальный логин преподавателя задаётся переменными OFFICE_ADMIN_USERNAME/PASSWORD.")
     if not SECURE_COOKIES:
         print("ВНИМАНИЕ: защищённая cookie отключена. Для HTTPS задайте OFFICE_SECURE_COOKIES=1.")
     try:
