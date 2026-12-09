@@ -5,6 +5,8 @@ on:
     paths:
       - index.html
       - teacher.html
+      - account.html
+      - login.html
       - server.py
       - tests/**
       - examples/**
@@ -26,7 +28,7 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           import re, subprocess, tempfile
-          for name in ('index.html','teacher.html'):
+          for name in ('index.html','teacher.html','login.html','account.html'):
               html=Path(name).read_text('utf-8')
               code='\n'.join(re.findall(r'<script>([\s\S]*?)</script>',html))
               if not code.strip():raise RuntimeError('No script in '+name)
@@ -49,9 +51,12 @@ jobs:
                   assert Path(f'templates/{id}.ods').is_file(),id
           for key in ('home','theory','video','practice','check'):
               assert Path(f'assets/icons/{key}.svg').is_file(),key
-          for lesson in range(6,13):
+          for lesson in list(range(1,5))+list(range(6,13)):
               assert Path(f'examples/{lesson:02}.ods').is_file(),lesson
-          for name in ('templates/05-v1.ods','templates/05-v2.ods','teacher.html'):
+          for variant in ('v1','v2'):
+              assert Path(f'examples/05-{variant}.ods').is_file(),variant
+          assert not Path('examples/13.ods').exists(), 'The unique dashboard project has no example'
+          for name in ('templates/05-v1.ods','templates/05-v2.ods','teacher.html','login.html','account.html'):
               assert Path(name).is_file(),name
-          print('Complete: course, original lab SVGs, seven examples, student uploads.')
+          print('Complete: course, original lab SVGs, all available examples, student accounts.')
           PY
