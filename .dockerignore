@@ -1,0 +1,10 @@
+.git
+.github
+.env
+.env.*
+.office-class-private
+__pycache__/
+*.pyc
+tests/
+scripts/
+assets/lab-original.zip
