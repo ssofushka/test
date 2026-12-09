@@ -60,13 +60,13 @@ main{min-width:0;overflow:auto;padding:28px clamp(16px,3vw,48px)}
 @media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sheetart{display:none}.layout{grid-template-columns:210px minmax(0,1fr)}}
 @media(max-width:680px){.top{padding:0 14px}.top small{display:none}.layout{grid-template-columns:1fr;height:auto}aside{max-height:145px;display:flex;overflow-x:auto;padding:9px 5px;border-right:0;border-bottom:1px solid var(--line)}aside h2{display:none}.lessonlink{min-width:175px;font-size:12px}main{overflow:visible;padding:17px}.grid{grid-template-columns:1fr}.cover{padding:25px}.frame iframe{min-height:240px;height:53vh}.panel{padding:12px}}
 @media(prefers-reduced-motion:reduce){.tile{transform:none!important}}
-.resource-row{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}.resource-group{margin-top:17px;border-radius:11px;background:#f4faf6;border:1px solid #d5e7db;padding:15px}.resource-group h3{margin:0 0 9px;font-size:15px;color:#24563c}.resource-group .note{margin:8px 0 0}.resource-group .resource-row{margin:0}
+.resource-row{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}.resource-group{margin-top:17px;border-radius:11px;background:#f4faf6;border:1px solid #d5e7db;padding:15px}.resource-group h3{margin:0 0 9px;font-size:15px;color:#24563c}.resource-group .note{margin:8px 0 0}.resource-group .resource-row{margin:0}.resource-group label{display:block;color:#315b40;margin:11px 0 5px;font-weight:700;font-size:13px}.resource-group input:not([type=hidden]){display:block;width:100%;max-width:480px;padding:10px 12px;border:1px solid #b9cbbf;border-radius:8px;background:white;font:inherit}.resource-group input[type=file]{font-size:13px}.teacher-menu{color:#cde1d4;text-decoration:none;font-size:12px;margin-right:8px}.teacher-menu:hover{text-decoration:underline}
 @media(max-width:500px){.tabs{grid-template-columns:repeat(2,1fr)}}
 </style>
 <script src="data.js"></script>
 </head>
 <body>
-<header class="top"><div class="brand">▦ OFFICE <em>CLASS</em></div><small>Офисные технологии · LibreOffice Calc</small><button class="button" id="homeButton"><img class="nav-icon" src="assets/icons/home.svg" alt="" aria-hidden="true"> Главная</button></header>
+<header class="top"><div class="brand">▦ OFFICE <em>CLASS</em></div><small>Офисные технологии · LibreOffice Calc</small><a class="teacher-menu" href="teacher.html">Для преподавателя</a><button class="button" id="homeButton"><img class="nav-icon" src="assets/icons/home.svg" alt="" aria-hidden="true"> Главная</button></header>
 <div class="layout"><aside id="sidebar"></aside><main><div class="wrap" id="content"></div></main></div>
 <script>
 (function(){
@@ -103,11 +103,24 @@ function renderPanel(){
   var template=l.id===5
    ? '<div class="resource-row"><a class="button primary" href="templates/05-v1.ods" download>↓ Заготовка — вариант 1 (ODS)</a><a class="button primary" href="templates/05-v2.ods" download>↓ Заготовка — вариант 2 (ODS)</a></div><p class="note">Выбери вариант, который выдал преподаватель. Оба файла сохраняют исходные листы и формулы.</p>'
    : '<div class="resource-row"><a class="button primary" href="templates/'+num(l.id)+'.ods" download>↓ Скачать заготовку (ODS)</a></div><p class="note">Открой скачанный файл в LibreOffice Calc и сохрани выполненную работу под своим именем.</p>';
+  var example=l.id>=6&&l.id<=12?'<div class="resource-row" style="margin-top:11px"><a class="button" href="examples/'+num(l.id)+'.ods" download>↓ Скачать образец выполненной работы (ODS)</a></div>':'';
   var bank=l.id===13?'<div class="resource-group"><h3>Материалы итогового проекта</h3><div class="resource-row"><a class="button" href="tasks/13-bank.pdf" target="_blank" rel="noopener">Банк тем проекта ↗</a><a class="button" href="tasks/13-bank.pdf" download>↓ Скачать банк тем (PDF)</a><a class="button" href="teacher/assessment-sheet.ods" download>↓ Оценочный лист преподавателя (ODS)</a></div></div>':'';
-  p.innerHTML='<section class="panel"><div class="controls"><div><h2>Практическое задание</h2><p class="meta">Исходное задание в PDF и настоящая заготовка LibreOffice Calc</p></div><div class="controls"><a class="button" href="'+assignment+'" target="_blank" rel="noopener">Открыть PDF ↗</a><a class="button" href="'+assignment+'" download>↓ Скачать задание (PDF)</a></div></div><div class="frame"><iframe title="Задание к теме '+l.id+'" src="'+assignment+'#toolbar=0"></iframe></div><div class="resource-group"><h3>Файл для выполнения работы</h3>'+template+'</div>'+bank+'</section>';
+  var upload='<div class="resource-group"><h3>Отправить выполненную работу</h3><p class="note" style="margin-bottom:11px">Отправка сохраняет файл на сервере для проверки преподавателем. Форматы: ODS, XLSX, XLS, PDF, ZIP; максимум 20 МБ.</p><form id="submitWork"><label for="studentName">Фамилия и имя или идентификатор</label><input id="studentName" name="student" maxlength="100" required placeholder="Как подписать работу"><label for="studentGroup">Класс или группа</label><input id="studentGroup" name="group_name" maxlength="35" placeholder="Например, группа А"><label for="workFile">Файл выполненной работы</label><input id="workFile" type="file" name="file" accept=".ods,.xlsx,.xls,.pdf,.zip" required><input type="hidden" name="lesson_id" value="'+l.id+'"><div class="resource-row" style="margin-top:12px"><button type="submit" class="button primary" disabled>Отправить на проверку</button></div></form><div id="uploadHelp" class="note" role="status" aria-live="polite">Проверяем доступность сервера для отправки…</div></div>';
+  p.innerHTML='<section class="panel"><div class="controls"><div><h2>Практическое задание</h2><p class="meta">Оригинальное условие задания и заготовка LibreOffice Calc</p></div><div class="controls"><a class="button" href="'+assignment+'" target="_blank" rel="noopener">Открыть PDF ↗</a><a class="button" href="'+assignment+'" download>↓ Скачать задание (PDF)</a></div></div><div class="frame"><iframe title="Задание к теме '+l.id+'" src="'+assignment+'#toolbar=0"></iframe></div><div class="resource-group"><h3>Файл для выполнения работы</h3>'+template+example+'</div>'+bank+upload+'</section>';
+  checkUploadAvailability();
  }else{
   var questions=quizzes[String(l.id)]||[];
   p.innerHTML='<section class="panel"><h2>Проверь себя</h2><p class="meta">Выбери один ответ на каждый вопрос. Проверка работает без интернета.</p><form id="quizform">'+questions.map(function(q,i){return '<div class="quiz-q"><strong>'+(i+1)+'. '+esc(q[0])+'</strong>'+q[1].map(function(a,j){return '<label class="answer"><input type="radio" name="q'+i+'" value="'+j+'" required>'+esc(a)+'</label>'}).join("")+'</div>'}).join("")+'<button type="submit" class="button primary">Проверить ответы</button><div id="quizresult" aria-live="polite"></div></form></section>';
+ }
+}
+async function checkUploadAvailability(){
+ var status=document.getElementById("uploadHelp"),form=document.getElementById("submitWork");if(!status||!form)return;
+ try{var response=await fetch("api/health",{cache:"no-store"});if(!response.ok)throw Error("Нет сервера");
+ var data=await response.json();if(!data.uploads)throw Error("Сдача работ не настроена");
+ if(!document.contains(form))return;form.querySelector('button[type="submit"]').disabled=false;
+ status.textContent="Сервер готов принимать работы. После отправки появится подтверждение.";
+ }catch(err){
+ if(document.contains(form))status.textContent="Сейчас доступен просмотр и скачивание материалов. Чтобы отправить работу, преподаватель должен запустить серверную версию сайта.";
  }
 }
 function goPage(delta){if(tab!=="slides"||!current)return;var l=lesson(current);var n=Math.max(1,Math.min(l.pages,page+delta));if(n===page)return;page=n;renderPanel()}
@@ -117,6 +130,19 @@ document.addEventListener("click",function(e){
  if(b.hasAttribute("data-lesson")){var n=Number(b.getAttribute("data-lesson"));if(n>=1&&n<=13)showLesson(n);}
  else if(b.hasAttribute("data-tab")){tab=b.getAttribute("data-tab");renderLesson();}
  else if(b.hasAttribute("data-page"))goPage(Number(b.getAttribute("data-page")));
+});
+document.addEventListener("submit",async function(event){
+ if(event.target.id!=="submitWork")return;event.preventDefault();
+ var form=event.target,button=form.querySelector('button[type="submit"]'),help=document.getElementById("uploadHelp"),file=form.querySelector('input[type="file"]').files[0];
+ if(!file){help.textContent="Выбери файл выполненной работы.";return}
+ if(file.size>20*1024*1024){help.textContent="Файл больше 20 МБ.";return}
+ var formData=new FormData(form);button.disabled=true;help.textContent="Отправка работы…";
+ try{var response=await fetch("api/submissions",{method:"POST",body:formData});
+ var answer=await response.json();if(!response.ok)throw Error(answer.error||"Ошибка сервера");
+ help.textContent="Работа «"+answer.filename+"» успешно получена сервером. Номер отправки: "+answer.id;
+ form.reset();
+ }catch(err){help.textContent="Не удалось отправить работу: "+err.message}
+ finally{button.disabled=false}
 });
 document.addEventListener("submit",function(e){
  if(e.target.id!=="quizform")return;e.preventDefault();
