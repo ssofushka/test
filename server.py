@@ -13,6 +13,7 @@ import hmac
 import io
 import json
 import os
+import posixpath
 import re
 import secrets
 import sqlite3
@@ -301,8 +302,24 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(contents)
 
+    def safe_path(self):
+        return posixpath.normpath("/" + unquote(urlsplit(self.path).path).lstrip("/"))
+
+    def is_blocked_static(self, path):
+        return (path in INTERNAL_FILES
+                or path == "/examples" or path.startswith("/examples/")
+                or path == "/teacher" or path.startswith("/teacher/")
+                or any(path == prefix.rstrip("/") or path.startswith(prefix)
+                       for prefix in INTERNAL_PREFIXES)
+                or path.startswith("/.office-class-private/"))
+
+    def do_HEAD(self):
+        if self.is_blocked_static(self.safe_path()):
+            return self.send_error(404)
+        return super().do_HEAD()
+
     def do_GET(self):
-        path = unquote(urlsplit(self.path).path)
+        path = self.safe_path()
         if path == "/api/health":
             return self.respond(200, {"ok": True, "accounts": True, "uploads": True})
         if path == "/api/auth/me":
@@ -370,11 +387,7 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if path.startswith("/api/"):
             return self.respond(404, {"error": "Адрес API не найден."})
-        if (path in INTERNAL_FILES
-                or path.startswith("/examples/")
-                or path == "/teacher/assessment-sheet.ods"
-                or any(path.startswith(prefix) for prefix in INTERNAL_PREFIXES)
-                or path.startswith("/.office-class-private/")):
+        if self.is_blocked_static(path):
             return self.respond(404, {"error": "Не найдено."})
         return super().do_GET()
 
