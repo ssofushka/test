@@ -373,7 +373,8 @@ class Handler(SimpleHTTPRequestHandler):
                     db.commit()
                 return self.respond(200, {"user": public_user(row), "csrf_token": csrf},
                                     self.set_cookie(token, SESSION_LIFETIME))
-            except (ValueError, TypeError, json.JSONDecodeError):
+            except (ValueError, TypeError, json.JSONDecodeError) as exc:
+                self.log_message("Login input error type: %s", type(exc).__name__)
                 return self.respond(400, {"error": "Проверь данные для входа."})
         actor = self.require()
         if actor is None: return
