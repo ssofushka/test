@@ -321,7 +321,7 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = self.safe_path()
         if path == "/api/health":
-            return self.respond(200, {"ok": True, "accounts": True, "uploads": True})
+            return self.respond(200, {"ok": True, "accounts": True, "uploads": True, "demo": DEMO_MODE})
         if path == "/api/auth/me":
             actor = self.require()
             if actor is None: return
