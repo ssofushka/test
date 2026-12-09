@@ -395,10 +395,12 @@ class Handler(SimpleHTTPRequestHandler):
         path = unquote(urlsplit(self.path).path)
         if not self.same_origin(): return
         if path == "/api/auth/login":
-            if not self.rate_limit("login", limit=10): return
+            # Shared school IPs must not lock out an entire class.
+            if not self.rate_limit("login-ip", limit=120): return
             try:
                 payload = self.json_body()
                 username = normalize_username(payload.get("username"))
+                if not self.rate_limit("login-user:" + username, limit=10): return
                 password = payload.get("password", "")
                 with self.db_connect() as db:
                     row = db.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
