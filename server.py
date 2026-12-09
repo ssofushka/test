@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Office Class: course website with private student submissions.
+"""Office Class: course website and account-based student submissions.
 
-Standard-library-only Python 3.10+ backend. The existing website remains
-static and usable without this server; submitting work requires the server.
-Deploy behind HTTPS; configure OFFICE_TEACHER_TOKEN before accepting work.
+Python 3.10+ standard library only. Deploy behind HTTPS and a hardened
+reverse proxy for use over the internet; never expose this simple HTTP
+server directly on a public interface without a trusted proxy.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import io
 import json
 import os
 import re
@@ -14,10 +18,13 @@ import secrets
 import sqlite3
 import threading
 import time
+import unicodedata
 import uuid
+import zipfile
 from datetime import datetime, timezone
 from email import policy
 from email.parser import BytesParser
+from http import cookies
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, urlsplit, unquote
@@ -26,89 +33,152 @@ ROOT = Path(__file__).resolve().parent
 STORAGE = Path(os.environ.get("OFFICE_DATA_DIR", str(ROOT.parent / ".office-class-private"))).expanduser().resolve()
 UPLOADS = STORAGE / "uploads"
 DATABASE = STORAGE / "submissions.sqlite3"
-TEACHER_TOKEN = os.environ.get("OFFICE_TEACHER_TOKEN", "").strip()
-FILE_LIMIT = 20 * 1024 * 1024
+MAX_UPLOAD = 20 * 1024 * 1024
 ALLOWED = {".ods", ".xlsx", ".xls", ".pdf", ".zip"}
-INTERNAL = ("/.git/", "/.github/", "/scripts/", "/tests/", "/private/")
-MAX_NAME = 100
-MAX_GROUP = 35
+PASSWORD_ITERATIONS = 260000
+SESSION_LIFETIME = 12 * 3600
+COOKIE_NAME = "office_class_session"
+SECURE_COOKIES = os.environ.get("OFFICE_SECURE_COOKIES", "0") == "1"
+ADMIN_USERNAME = os.environ.get("OFFICE_ADMIN_USERNAME", "").strip()
+ADMIN_PASSWORD = os.environ.get("OFFICE_ADMIN_PASSWORD", "")
+INTERNAL_PREFIXES = ("/.git/", "/.github/", "/scripts/", "/tests/", "/private/")
+INTERNAL_FILES = {"/server.py", "/.env", "/assets/lab-original.zip"}
 
+def now_utc():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+def clean(value, size):
+    return re.sub(r"[\x00-\x1f\x7f]", " ", str(value or "")).strip()[:size]
+
+def normalize_username(value):
+    name = unicodedata.normalize("NFC", str(value or "")).casefold().strip()
+    if not re.fullmatch(r"[\w.-]{3,40}", name, re.UNICODE):
+        raise ValueError("Логин: от 3 до 40 букв, цифр, точек, дефисов или подчёркиваний.")
+    return name
+
+def password_hash(password):
+    if not isinstance(password, str) or len(password) < 10:
+        raise ValueError("Пароль должен содержать не менее 10 символов.")
+    salt = os.urandom(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PASSWORD_ITERATIONS)
+    return "pbkdf2_sha256$%d$%s$%s" % (
+        PASSWORD_ITERATIONS, base64.urlsafe_b64encode(salt).decode(),
+        base64.urlsafe_b64encode(digest).decode()
+    )
+
+def verify_password(password, encoded):
+    try:
+        algorithm, rounds, b64salt, b64digest = encoded.split("$")
+        if algorithm != "pbkdf2_sha256" or not 1 <= int(rounds) <= 1_000_000:
+            return False
+        digest = hashlib.pbkdf2_hmac(
+            "sha256", str(password).encode("utf-8"),
+            base64.urlsafe_b64decode(b64salt), int(rounds)
+        )
+        return hmac.compare_digest(digest, base64.urlsafe_b64decode(b64digest))
+    except (ValueError, TypeError, KeyError, UnicodeError):
+        return False
 
 def init_storage():
     UPLOADS.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(DATABASE) as db:
-        db.execute("""CREATE TABLE IF NOT EXISTS submissions(
-            id TEXT PRIMARY KEY,
-            lesson INTEGER NOT NULL,
-            student TEXT NOT NULL,
-            group_name TEXT NOT NULL,
-            filename TEXT NOT NULL,
-            stored TEXT NOT NULL,
-            size INTEGER NOT NULL,
+        db.execute("""CREATE TABLE IF NOT EXISTS users(
+            id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE,
+            display_name TEXT NOT NULL, group_name TEXT NOT NULL DEFAULT '',
+            role TEXT NOT NULL CHECK(role IN ('teacher','student')),
+            password_hash TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1,
+            must_change_password INTEGER NOT NULL DEFAULT 1,
             created_at TEXT NOT NULL
         )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS sessions(
+            token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL,
+            csrf TEXT NOT NULL, expires_at INTEGER NOT NULL,
+            FOREIGN KEY(user_id) REFERENCES users(id)
+        )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS submissions(
+            id TEXT PRIMARY KEY, lesson INTEGER NOT NULL, student TEXT NOT NULL,
+            group_name TEXT NOT NULL, filename TEXT NOT NULL,
+            stored TEXT NOT NULL, size INTEGER NOT NULL,
+            created_at TEXT NOT NULL, user_id TEXT
+        )""")
+        columns = {row[1] for row in db.execute("PRAGMA table_info(submissions)")}
+        if "user_id" not in columns:
+            db.execute("ALTER TABLE submissions ADD COLUMN user_id TEXT")
         db.execute("CREATE INDEX IF NOT EXISTS idx_sub_date ON submissions(created_at)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_sub_user ON submissions(user_id)")
+        count = db.execute("SELECT COUNT(*) FROM users WHERE role='teacher'").fetchone()[0]
+        if count == 0:
+            if not (ADMIN_USERNAME and len(ADMIN_PASSWORD) >= 12):
+                raise RuntimeError(
+                    "Для первоначального запуска задайте OFFICE_ADMIN_USERNAME "
+                    "и OFFICE_ADMIN_PASSWORD (не менее 12 символов). "
+                    "Открытой регистрации преподавателей нет."
+                )
+            username = normalize_username(ADMIN_USERNAME)
+            db.execute(
+                "INSERT INTO users VALUES(?,?,?,?,?,?,?,?,?)",
+                (str(uuid.uuid4()), username, "Преподаватель", "", "teacher",
+                 password_hash(ADMIN_PASSWORD), 1, 0, now_utc())
+            )
         db.commit()
 
+def public_user(row):
+    return {
+        "id": row["id"], "username": row["username"],
+        "display_name": row["display_name"], "group_name": row["group_name"],
+        "role": row["role"], "active": bool(row["active"]),
+        "must_change_password": bool(row["must_change_password"])
+    }
 
-def clean(value, limit):
-    value = re.sub(r"[\x00-\x1f\x7f]", " ", str(value or "")).strip()
-    return value[:limit]
-
-
-def check_file(filename, data):
-    suffix = Path(filename).suffix.lower()
-    if suffix not in ALLOWED:
+def check_upload(filename, content):
+    ext = Path(filename).suffix.lower()
+    if ext not in ALLOWED:
         raise ValueError("Разрешены только ODS, XLSX, XLS, PDF и ZIP.")
-    if not data:
-        raise ValueError("Выбран пустой файл.")
-    if len(data) > FILE_LIMIT:
-        raise ValueError("Файл больше 20 МБ.")
-    if suffix in (".ods", ".xlsx", ".zip") and not data.startswith(b"PK\x03\x04"):
-        raise ValueError("Повреждённый или неверно названный архив/таблица.")
-    if suffix == ".pdf" and not data.startswith(b"%PDF-"):
+    if not content or len(content) > MAX_UPLOAD:
+        raise ValueError("Файл пустой или больше 20 МБ.")
+    if ext in {".ods", ".xlsx", ".zip"} and (
+        not content.startswith(b"PK\x03\x04") or not zipfile.is_zipfile(io.BytesIO(content))
+    ):
+        raise ValueError("Файл таблицы/архив повреждён или имеет неверный формат.")
+    if ext == ".pdf" and not content.startswith(b"%PDF-"):
         raise ValueError("Файл не является PDF.")
-    if suffix == ".xls" and not data.startswith(b"\xd0\xcf\x11\xe0"):
+    if ext == ".xls" and not content.startswith(b"\xd0\xcf\x11\xe0"):
         raise ValueError("Файл не является XLS.")
 
-
-def parse_form(handler):
-    value = handler.headers.get("Content-Length", "")
-    if not value.isdigit():
-        raise ValueError("Не указан размер отправляемых данных.")
-    length = int(value)
-    if not 0 < length < FILE_LIMIT + 1024 * 1024:
-        raise ValueError("Размер запроса слишком велик (максимум 20 МБ).")
+def parse_multipart(handler):
+    length = handler.headers.get("Content-Length", "")
+    if not length.isdigit() or not 0 < int(length) <= MAX_UPLOAD + 1024 * 1024:
+        raise ValueError("Недопустимый размер запроса (максимум 20 МБ).")
     content_type = handler.headers.get("Content-Type", "")
     if not content_type.lower().startswith("multipart/form-data;"):
-        raise ValueError("Ожидается форма с прикреплённым файлом.")
-    body = handler.rfile.read(length)
+        raise ValueError("Ожидается прикреплённый файл.")
     message = BytesParser(policy=policy.default).parsebytes(
-        b"Content-Type: " + content_type.encode("utf-8") +
-        b"\r\nMIME-Version: 1.0\r\n\r\n" + body
+        b"Content-Type: " + content_type.encode("utf-8")
+        + b"\r\nMIME-Version: 1.0\r\n\r\n"
+        + handler.rfile.read(int(length))
     )
     if not message.is_multipart():
-        raise ValueError("Невозможно прочитать форму.")
-    fields, uploaded = {}, None
+        raise ValueError("Не удалось прочитать прикреплённый файл.")
+    fields, attachment = {}, None
     for part in message.iter_parts():
         if part.get_content_disposition() != "form-data":
             continue
         name = part.get_param("name", header="content-disposition")
-        filename = part.get_filename()
         raw = part.get_payload(decode=True) or b""
-        if name == "file" and filename is not None:
-            filename = clean(Path(filename.replace("\\", "/")).name, 180)
-            uploaded = (filename, raw)
+        if name == "file" and part.get_filename() is not None:
+            filename = clean(Path(part.get_filename().replace("\\", "/")).name, 180)
+            attachment = (filename, raw)
         elif name:
             fields[str(name)] = raw.decode("utf-8", "replace")
-    if uploaded is None:
-        raise ValueError("Выберите файл работы.")
-    return fields, uploaded
+    if attachment is None:
+        raise ValueError("Файл не выбран.")
+    return fields, attachment
 
+def make_temp_password():
+    return secrets.token_urlsafe(15)
 
 class Handler(SimpleHTTPRequestHandler):
-    server_version = "OfficeClass/2.0"
-
+    server_version = "OfficeClass/3.0"
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
@@ -116,135 +186,312 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "same-origin")
         self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
-    def send_json(self, status, value):
+    def respond(self, status, value, cookie=None):
         body = json.dumps(value, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
+        if cookie is not None:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
         self.wfile.write(body)
 
-    def is_teacher(self):
-        header = self.headers.get("Authorization", "")
-        return bool(
-            TEACHER_TOKEN and header.startswith("Bearer ") and
-            secrets.compare_digest(header[7:], TEACHER_TOKEN)
+    def set_cookie(self, value, max_age):
+        raw = "%s=%s; Path=/; HttpOnly; SameSite=Strict; Max-Age=%d" % (
+            COOKIE_NAME, value, max_age
         )
+        if SECURE_COOKIES:
+            raw += "; Secure"
+        return raw
 
-    def require_teacher(self):
-        if not TEACHER_TOKEN:
-            self.send_json(503, {"error": "Серверу не задан ключ преподавателя."})
+    def connection(self):
+        db = sqlite3.connect(DATABASE, timeout=15)
+        db.row_factory = sqlite3.Row
+        return db
+
+    def actor(self):
+        jar = cookies.SimpleCookie()
+        try:
+            jar.load(self.headers.get("Cookie", ""))
+        except cookies.CookieError:
+            return None
+        if COOKIE_NAME not in jar:
+            return None
+        raw_token = jar[COOKIE_NAME].value
+        if len(raw_token) < 24 or len(raw_token) > 160:
+            return None
+        with self.connection() as db:
+            row = db.execute(
+                """SELECT u.*, s.csrf, s.token_hash
+                   FROM sessions s JOIN users u ON u.id=s.user_id
+                   WHERE s.token_hash=? AND s.expires_at>? AND u.active=1""",
+                (hashlib.sha256(raw_token.encode()).hexdigest(), int(time.time()))
+            ).fetchone()
+        return row
+
+    def require(self, role=None):
+        row = self.actor()
+        if row is None:
+            self.respond(401, {"error": "Войди в свой аккаунт."})
+            return None
+        if role and row["role"] != role:
+            self.respond(403, {"error": "Недостаточно прав."})
+            return None
+        return row
+
+    def csrf_ok(self, actor):
+        supplied = self.headers.get("X-CSRF-Token", "")
+        if not supplied or not hmac.compare_digest(supplied, actor["csrf"]):
+            self.respond(403, {"error": "Недействительный защитный код. Перезагрузи страницу."})
             return False
-        if not self.is_teacher():
-            self.send_json(401, {"error": "Неверный ключ преподавателя."})
-            return False
+        return True
+
+    def same_origin(self):
+        origin = self.headers.get("Origin")
+        if origin:
+            expected = "%s://%s" % (
+                "https" if SECURE_COOKIES else "http",
+                self.headers.get("Host", "")
+            )
+            if origin != expected:
+                self.respond(403, {"error": "Недопустимый источник запроса."})
+                return False
+        return True
+
+    def json_body(self):
+        length = self.headers.get("Content-Length", "")
+        if not length.isdigit() or not 0 < int(length) <= 65536:
+            raise ValueError("Неверный размер запроса.")
+        if "application/json" not in self.headers.get("Content-Type", ""):
+            raise ValueError("Ожидается JSON.")
+        data = json.loads(self.rfile.read(int(length)))
+        if not isinstance(data, dict):
+            raise ValueError("Ожидается объект JSON.")
+        return data
+
+    def rate_limit(self, scope, limit=8):
+        now = time.time()
+        key = (scope, self.client_address[0])
+        with self.server.attempt_lock:
+            attempts = self.server.attempts.setdefault(key, [])
+            attempts[:] = [x for x in attempts if now - x < 60]
+            if len(attempts) >= limit:
+                self.respond(429, {"error": "Слишком много попыток. Попробуй позже."})
+                return False
+            attempts.append(now)
         return True
 
     def do_GET(self):
         path = unquote(urlsplit(self.path).path)
         if path == "/api/health":
-            return self.send_json(200, {
-                "ok": bool(TEACHER_TOKEN),
-                "uploads": bool(TEACHER_TOKEN),
-                "max_file_mb": 20,
-            })
-        if path == "/api/submissions":
-            if not self.require_teacher():
-                return
-            with sqlite3.connect(DATABASE) as db:
-                db.row_factory = sqlite3.Row
-                result = db.execute(
-                    "SELECT id,lesson,student,group_name,filename,size,created_at "
-                    "FROM submissions ORDER BY created_at DESC LIMIT 1000"
+            return self.respond(200, {"ok": True, "accounts": True, "uploads": True})
+        if path == "/api/auth/me":
+            actor = self.require()
+            if actor is None: return
+            return self.respond(200, {"user": public_user(actor), "csrf_token": actor["csrf"]})
+        if path == "/api/students":
+            teacher = self.require("teacher")
+            if teacher is None: return
+            with self.connection() as db:
+                rows = db.execute(
+                    "SELECT * FROM users WHERE role='student' ORDER BY group_name,display_name"
                 ).fetchall()
-            return self.send_json(200, [dict(item) for item in result])
+            return self.respond(200, [public_user(row) for row in rows])
+        if path == "/api/submissions":
+            actor = self.require()
+            if actor is None: return
+            with self.connection() as db:
+                if actor["role"] == "teacher":
+                    rows = db.execute(
+                        "SELECT id,lesson,student,group_name,filename,size,created_at,user_id "
+                        "FROM submissions ORDER BY created_at DESC LIMIT 2000"
+                    ).fetchall()
+                else:
+                    rows = db.execute(
+                        "SELECT id,lesson,student,group_name,filename,size,created_at,user_id "
+                        "FROM submissions WHERE user_id=? ORDER BY created_at DESC LIMIT 500",
+                        (actor["id"],)
+                    ).fetchall()
+            return self.respond(200, [dict(row) for row in rows])
         match = re.fullmatch(r"/api/submissions/([a-f0-9-]{36})/file", path)
         if match:
-            if not self.require_teacher():
-                return
-            with sqlite3.connect(DATABASE) as db:
+            actor = self.require()
+            if actor is None: return
+            with self.connection() as db:
                 row = db.execute(
-                    "SELECT filename,stored FROM submissions WHERE id=?",
+                    "SELECT stored,filename,user_id FROM submissions WHERE id=?",
                     (match.group(1),)
                 ).fetchone()
-            if row is None:
-                return self.send_json(404, {"error": "Работа не найдена."})
-            filename, stored = row
-            file = (UPLOADS / stored).resolve()
+            if row is None: return self.respond(404, {"error": "Работа не найдена."})
+            if actor["role"] != "teacher" and actor["id"] != row["user_id"]:
+                return self.respond(403, {"error": "Нет доступа к чужой работе."})
+            file = (UPLOADS / row["stored"]).resolve()
             if not file.is_relative_to(UPLOADS.resolve()) or not file.is_file():
-                return self.send_json(404, {"error": "Файл недоступен."})
+                return self.respond(404, {"error": "Файл не найден."})
             content = file.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "application/octet-stream")
-            self.send_header(
-                "Content-Disposition",
-                "attachment; filename*=UTF-8''" + quote(filename, safe="")
-            )
-            self.send_header("Cache-Control", "private, no-store")
+            self.send_header("Content-Disposition",
+                             "attachment; filename*=UTF-8''" + quote(row["filename"], safe=""))
             self.send_header("Content-Length", str(len(content)))
             self.end_headers()
             self.wfile.write(content)
             return
         if path.startswith("/api/"):
-            return self.send_json(404, {"error": "Адрес API не существует."})
-        # The source code and archives are not part of the student's web UI.
-        if (path in ("/server.py", "/teacher.py", "/.env", "/assets/lab-original.zip")
-                or any(path.startswith(prefix) for prefix in INTERNAL)
+            return self.respond(404, {"error": "Адрес API не найден."})
+        if (path in INTERNAL_FILES
+                or any(path.startswith(prefix) for prefix in INTERNAL_PREFIXES)
                 or path.startswith("/.office-class-private/")):
-            return self.send_json(404, {"error": "Не найдено."})
+            return self.respond(404, {"error": "Не найдено."})
         return super().do_GET()
 
     def do_POST(self):
         path = unquote(urlsplit(self.path).path)
-        if path != "/api/submissions":
-            return self.send_json(404, {"error": "Неизвестный адрес."})
-        if not TEACHER_TOKEN:
-            return self.send_json(503, {"error": "Отправка работ ещё не настроена."})
-        with self.server.attempt_lock:
-            now = time.time()
-            address = self.client_address[0]
-            bucket = self.server.attempts.setdefault(address, [])
-            bucket[:] = [t for t in bucket if now - t < 60]
-            if len(bucket) >= 8:
-                return self.send_json(429, {"error": "Слишком много попыток. Попробуйте позже."})
-            bucket.append(now)
-        try:
-            fields, (filename, content) = parse_form(self)
-            lesson = int(fields.get("lesson_id", 0))
-            if lesson not in range(1, 14):
-                raise ValueError("Неизвестная тема.")
-            student = clean(fields.get("student"), MAX_NAME)
-            group = clean(fields.get("group_name"), MAX_GROUP)
-            if len(student) < 2:
-                raise ValueError("Укажи фамилию и имя или идентификатор ученика.")
-            check_file(filename, content)
-            key = str(uuid.uuid4())
-            suffix = Path(filename).suffix.lower()
-            stored = key + suffix
-            with (UPLOADS / stored).open("xb") as file:
-                file.write(content)
-            timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        if not self.same_origin(): return
+        if path == "/api/auth/login":
+            if not self.rate_limit("login", limit=10): return
             try:
-                with sqlite3.connect(DATABASE) as db:
+                payload = self.json_body()
+                username = normalize_username(payload.get("username"))
+                password = payload.get("password", "")
+                with self.connection() as db:
+                    row = db.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
+                    good = row is not None and row["active"] and verify_password(password, row["password_hash"])
+                    if not good:
+                        return self.respond(401, {"error": "Неверный логин или пароль."})
+                    token = secrets.token_urlsafe(32)
+                    csrf = secrets.token_urlsafe(24)
+                    db.execute("DELETE FROM sessions WHERE expires_at<=?", (int(time.time()),))
                     db.execute(
-                        "INSERT INTO submissions VALUES(?,?,?,?,?,?,?,?)",
-                        (key, lesson, student, group, filename, stored, len(content), timestamp)
+                        "INSERT INTO sessions(token_hash,user_id,csrf,expires_at) VALUES(?,?,?,?)",
+                        (hashlib.sha256(token.encode()).hexdigest(), row["id"], csrf,
+                         int(time.time()) + SESSION_LIFETIME)
                     )
                     db.commit()
+                return self.respond(200, {"user": public_user(row), "csrf_token": csrf},
+                                    self.set_cookie(token, SESSION_LIFETIME))
+            except (ValueError, TypeError, json.JSONDecodeError):
+                return self.respond(400, {"error": "Проверь данные для входа."})
+        actor = self.require()
+        if actor is None: return
+        if not self.csrf_ok(actor): return
+        if path == "/api/auth/logout":
+            with self.connection() as db:
+                db.execute("DELETE FROM sessions WHERE token_hash=?", (actor["token_hash"],))
+                db.commit()
+            return self.respond(200, {"ok": True}, self.set_cookie("", 0))
+        if path == "/api/auth/change-password":
+            try:
+                data = self.json_body()
+                current = data.get("current_password", "")
+                proposed = data.get("new_password", "")
+                if not verify_password(current, actor["password_hash"]):
+                    return self.respond(400, {"error": "Текущий пароль неверен."})
+                replacement = password_hash(proposed)
+                with self.connection() as db:
+                    db.execute("UPDATE users SET password_hash=?,must_change_password=0 WHERE id=?",
+                               (replacement, actor["id"]))
+                    db.execute("DELETE FROM sessions WHERE user_id=? AND token_hash<>?",
+                               (actor["id"], actor["token_hash"]))
+                    db.commit()
+                return self.respond(200, {"ok": True})
+            except (ValueError, TypeError, json.JSONDecodeError) as err:
+                return self.respond(400, {"error": str(err)})
+        if path == "/api/students":
+            if actor["role"] != "teacher":
+                return self.respond(403, {"error": "Только преподаватель создаёт аккаунты."})
+            try:
+                data = self.json_body()
+                username = normalize_username(data.get("username"))
+                display = clean(data.get("display_name"), 100)
+                group = clean(data.get("group_name"), 40)
+                if len(display) < 2:
+                    raise ValueError("Укажи имя ученика или его учебный идентификатор.")
+                temp = make_temp_password()
+                with self.connection() as db:
+                    db.execute("INSERT INTO users VALUES(?,?,?,?,?,?,?,?,?)",
+                               (str(uuid.uuid4()), username, display, group, "student",
+                                password_hash(temp), 1, 1, now_utc()))
+                    db.commit()
+                return self.respond(201, {"username": username, "temporary_password": temp})
+            except sqlite3.IntegrityError:
+                return self.respond(409, {"error": "Такой логин уже существует."})
+            except (ValueError, TypeError, json.JSONDecodeError) as err:
+                return self.respond(400, {"error": str(err)})
+        reset = re.fullmatch(r"/api/students/([a-f0-9-]{36})/reset-password", path)
+        if reset:
+            if actor["role"] != "teacher":
+                return self.respond(403, {"error": "Только преподаватель сбрасывает пароли."})
+            temp = make_temp_password()
+            with self.connection() as db:
+                cursor = db.execute(
+                    "UPDATE users SET password_hash=?,must_change_password=1 WHERE id=? AND role='student'",
+                    (password_hash(temp), reset.group(1))
+                )
+                if cursor.rowcount == 0:
+                    return self.respond(404, {"error": "Ученик не найден."})
+                db.execute("DELETE FROM sessions WHERE user_id=?", (reset.group(1),))
+                db.commit()
+            return self.respond(200, {"temporary_password": temp})
+        toggle = re.fullmatch(r"/api/students/([a-f0-9-]{36})/set-active", path)
+        if toggle:
+            if actor["role"] != "teacher":
+                return self.respond(403, {"error": "Недостаточно прав."})
+            try:
+                data = self.json_body()
+                enabled = data.get("active")
+                if not isinstance(enabled, bool):
+                    raise ValueError("Ожидается логическое поле active.")
+                with self.connection() as db:
+                    cursor = db.execute(
+                        "UPDATE users SET active=? WHERE id=? AND role='student'",
+                        (int(enabled), toggle.group(1))
+                    )
+                    if cursor.rowcount == 0:
+                        return self.respond(404, {"error": "Ученик не найден."})
+                    if not enabled:
+                        db.execute("DELETE FROM sessions WHERE user_id=?", (toggle.group(1),))
+                    db.commit()
+                return self.respond(200, {"ok": True})
+            except (ValueError, json.JSONDecodeError) as err:
+                return self.respond(400, {"error": str(err)})
+        if path == "/api/submissions":
+            if actor["role"] != "student":
+                return self.respond(403, {"error": "Сдача работ доступна ученикам."})
+            if actor["must_change_password"]:
+                return self.respond(403, {"error": "Сначала измени временный пароль в личном кабинете."})
+            if not self.rate_limit("upload", limit=8): return
+            try:
+                fields, (filename, content) = parse_multipart(self)
+                lesson = int(fields.get("lesson_id", 0))
+                if lesson not in range(1, 14):
+                    raise ValueError("Неизвестная тема.")
+                check_upload(filename, content)
+                sid = str(uuid.uuid4())
+                stored = sid + Path(filename).suffix.lower()
+                with (UPLOADS / stored).open("xb") as file:
+                    file.write(content)
+                try:
+                    with self.connection() as db:
+                        db.execute(
+                            "INSERT INTO submissions(id,lesson,student,group_name,"
+                            "filename,stored,size,created_at,user_id) VALUES(?,?,?,?,?,?,?,?,?)",
+                            (sid, lesson, actor["display_name"], actor["group_name"],
+                             filename, stored, len(content), now_utc(), actor["id"])
+                        )
+                        db.commit()
+                except Exception:
+                    (UPLOADS / stored).unlink(missing_ok=True)
+                    raise
+                return self.respond(201, {"id": sid, "filename": filename, "ok": True})
+            except (ValueError, TypeError) as err:
+                return self.respond(400, {"error": str(err)})
             except Exception:
-                (UPLOADS / stored).unlink(missing_ok=True)
-                raise
-            return self.send_json(201, {
-                "id": key, "filename": filename, "received_at": timestamp
-            })
-        except (ValueError, TypeError) as error:
-            return self.send_json(400, {"error": str(error)})
-        except Exception:
-            return self.send_json(500, {"error": "Ошибка сохранения работы."})
-
+                return self.respond(500, {"error": "Не удалось сохранить работу."})
+        return self.respond(404, {"error": "Неизвестная операция."})
 
 def create_server(host="127.0.0.1", port=8000):
     init_storage()
@@ -253,21 +500,20 @@ def create_server(host="127.0.0.1", port=8000):
     server.attempts = {}
     return server
 
-
 def main():
     host = os.environ.get("OFFICE_HOST", "127.0.0.1")
     port = int(os.environ.get("OFFICE_PORT", "8000"))
     server = create_server(host, port)
-    print(f"Office Class: http://{host}:{server.server_port}")
-    if not TEACHER_TOKEN:
-        print("OFFICE_TEACHER_TOKEN не задан: отправка работ отключена.")
+    print("Office Class: http://%s:%d" % (host, server.server_port))
+    print("Начальный логин преподавателя задаётся переменными OFFICE_ADMIN_USERNAME/PASSWORD.")
+    if not SECURE_COOKIES:
+        print("ВНИМАНИЕ: защищённая cookie отключена. Для HTTPS задайте OFFICE_SECURE_COOKIES=1.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nСервер остановлен.")
     finally:
         server.server_close()
-
 
 if __name__ == "__main__":
     main()
