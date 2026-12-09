@@ -38,7 +38,7 @@ main{min-width:0;overflow:auto;padding:28px clamp(16px,3vw,48px)}
 .tile small{font-weight:800;color:#2d8152}.tile strong{line-height:1.35;font-size:15px}.tile p{margin:0;font-size:12px;color:var(--muted)}
 .course-title{font:700 clamp(27px,4vw,36px)/1.2 Georgia,serif;color:#113922;margin:8px 0}
 .summary{color:#526f5c;margin:0 0 21px}
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:19px 0}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:19px 0}
 .tab{padding:12px;border:1px solid var(--line);border-radius:9px;background:white;color:#37664a;font-weight:750;font-size:13px}
 .tab.active{background:#dff0e5;border-color:#86b79a;color:#153f29}
 .panel{padding:19px;border:1px solid var(--line);background:#fff;border-radius:13px}
@@ -60,6 +60,8 @@ main{min-width:0;overflow:auto;padding:28px clamp(16px,3vw,48px)}
 @media(max-width:980px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sheetart{display:none}.layout{grid-template-columns:210px minmax(0,1fr)}}
 @media(max-width:680px){.top{padding:0 14px}.top small{display:none}.layout{grid-template-columns:1fr;height:auto}aside{max-height:145px;display:flex;overflow-x:auto;padding:9px 5px;border-right:0;border-bottom:1px solid var(--line)}aside h2{display:none}.lessonlink{min-width:175px;font-size:12px}main{overflow:visible;padding:17px}.grid{grid-template-columns:1fr}.cover{padding:25px}.frame iframe{min-height:240px;height:53vh}.panel{padding:12px}}
 @media(prefers-reduced-motion:reduce){.tile{transform:none!important}}
+.resource-row{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}.future-file{margin-top:16px;border:1px dashed #aec8b8;border-radius:10px;background:#f4faf6;padding:14px;color:#24563c}.future-file p{margin:5px 0 0;color:#627969;font-size:13px}.future-file strong{font-size:13px}
+@media(max-width:500px){.tabs{grid-template-columns:repeat(2,1fr)}}
 </style>
 <script src="data.js"></script>
 </head>
@@ -79,14 +81,14 @@ function renderSidebar(){side.innerHTML="<h2>Содержание</h2>"+lessons.
 function home(){
  current=0;renderSidebar();
  var cells=["A","B","C","D","Товар","Цена","Кол-во","Сумма","Бумага","250","4","1000","Ручка","35","10","350"];
- root.innerHTML='<section class="cover"><div><div class="eyebrow">ИНТЕРАКТИВНЫЙ УЧЕБНИК</div><h1>Офисные технологии</h1><p>Все занятия LibreOffice Calc в одном месте. Оригинальные презентации, короткие видеоуроки и задания для самопроверки.</p><button class="button light" data-lesson="1">Открыть первую тему →</button></div><div class="sheetart"><div class="sheethead">▦ Таблица расчётов</div><div class="cells">'+cells.map(function(v){return "<span>"+v+"</span>"}).join("")+'</div></div></section><h2 style="margin-top:28px">Темы курса</h2><div class="grid">'+lessons.map(function(l){return '<button class="tile" data-lesson="'+l.id+'"><small>ТЕМА '+num(l.id)+'</small><strong>'+esc(l.title)+'</strong><p>'+esc(l.description)+'</p></button>'}).join("")+'</div>';
+ root.innerHTML='<section class="cover"><div><div class="eyebrow">ИНТЕРАКТИВНЫЙ УЧЕБНИК</div><h1>Офисные технологии</h1><p>Все занятия LibreOffice Calc в одном месте. Оригинальные презентации, видеоуроки, практические задания и проверка знаний.</p><button class="button light" data-lesson="1">Открыть первую тему →</button></div><div class="sheetart"><div class="sheethead">▦ Таблица расчётов</div><div class="cells">'+cells.map(function(v){return "<span>"+v+"</span>"}).join("")+'</div></div></section><h2 style="margin-top:28px">Темы курса</h2><div class="grid">'+lessons.map(function(l){return '<button class="tile" data-lesson="'+l.id+'"><small>ТЕМА '+num(l.id)+'</small><strong>'+esc(l.title)+'</strong><p>'+esc(l.description)+'</p></button>'}).join("")+'</div>';
 }
 function showLesson(id,keepTab){
  if(!lesson(id))return;current=id;page=1;if(!keepTab)tab="slides";renderSidebar();renderLesson();document.querySelector("main").scrollTop=0;window.scrollTo(0,0);
 }
 function renderLesson(){
  var l=lesson(current);
- root.innerHTML='<div class="eyebrow" style="color:#348653">УРОК '+num(l.id)+' / 13</div><h1 class="course-title">'+esc(l.title)+'</h1><p class="summary">'+esc(l.description)+'</p><div class="tabs">'+[['slides','▣ Презентация'],['video','▷ Видеоурок'],['quiz','✓ Проверь себя']].map(function(a){return '<button class="tab '+(tab===a[0]?"active":"")+'" data-tab="'+a[0]+'">'+a[1]+'</button>'}).join("")+'</div><div id="panel"></div><div class="bottomnav"><button class="button" data-lesson="'+(l.id-1)+'" '+(l.id===1?"disabled":"")+'>← Предыдущая</button><button class="button primary" data-lesson="'+(l.id+1)+'" '+(l.id===13?"disabled":"")+'>Следующая →</button></div>';
+ root.innerHTML='<div class="eyebrow" style="color:#348653">УРОК '+num(l.id)+' / 13</div><h1 class="course-title">'+esc(l.title)+'</h1><p class="summary">'+esc(l.description)+'</p><div class="tabs">'+[['slides','▣ Презентация'],['video','▷ Видеоурок'],['practice','▤ Практика'],['quiz','✓ Проверь себя']].map(function(a){return '<button class="tab '+(tab===a[0]?"active":"")+'" data-tab="'+a[0]+'">'+a[1]+'</button>'}).join("")+'</div><div id="panel"></div><div class="bottomnav"><button class="button" data-lesson="'+(l.id-1)+'" '+(l.id===1?"disabled":"")+'>← Предыдущая</button><button class="button primary" data-lesson="'+(l.id+1)+'" '+(l.id===13?"disabled":"")+'>Следующая →</button></div>';
  renderPanel();
 }
 function renderPanel(){
@@ -96,6 +98,10 @@ function renderPanel(){
   p.innerHTML='<section class="panel"><div class="controls"><div><h2>Презентация</h2><p class="meta">Оригинальное оформление слайдов · '+l.pages+' слайдов</p></div><div class="controls"><a class="button" href="slides/'+num(l.id)+'.pdf" target="_blank">Открыть PDF ↗</a><a class="button" href="pptx/'+num(l.id)+'.pptx" download>Скачать PPTX ↓</a></div></div><div class="frame"><iframe title="Слайды темы '+l.id+'" src="'+src+'"></iframe></div><div class="controls"><button class="button" data-page="-1" '+(page===1?"disabled":"")+'>← Назад</button><span class="counter">Слайд '+page+' / '+l.pages+'</span><button class="button primary" data-page="1" '+(page===l.pages?"disabled":"")+'>Далее →</button></div><p class="note">Если встроенный просмотр PDF не поддерживается браузером, нажми «Открыть PDF». Исходная презентация доступна по кнопке «Скачать PPTX».</p></section>';
  }else if(tab==="video"){
   p.innerHTML='<section class="panel video"><h2>Видеоурок</h2><p class="meta">Короткое объяснение темы с анимацией таблиц и формул.</p><video controls preload="metadata" playsinline src="videos/'+num(l.id)+'.mp4">Для просмотра открой файл MP4 из папки videos.</video><a class="button" href="videos/'+num(l.id)+'.mp4" download>Скачать видео ↓</a></section>';
+ }else if(tab==="practice"){
+  var assignment="tasks/"+num(l.id)+".pdf";
+  var bank=l.id===13?'<a class="button" href="tasks/13-bank.pdf" target="_blank" rel="noopener">Банк тем проекта ↗</a><a class="button" href="tasks/13-bank.pdf" download>Скачать банк тем ↓</a>':'';
+  p.innerHTML='<section class="panel"><div class="controls"><div><h2>Практическое задание</h2><p class="meta">Оригинальное условие задания в формате PDF</p></div><div class="controls"><a class="button" href="'+assignment+'" target="_blank" rel="noopener">Открыть PDF ↗</a><a class="button primary" href="'+assignment+'" download>Скачать задание ↓</a></div></div><div class="frame"><iframe title="Задание к теме '+l.id+'" src="'+assignment+'#toolbar=0"></iframe></div>'+(bank?'<div class="resource-row">'+bank+'</div>':'')+'<div class="future-file"><strong>Файл-заготовка ODS</strong><p>Заготовки будут добавлены сюда после получения файлов. Задание уже можно открыть или скачать.</p></div></section>';
  }else{
   var questions=quizzes[String(l.id)]||[];
   p.innerHTML='<section class="panel"><h2>Проверь себя</h2><p class="meta">Выбери один ответ на каждый вопрос. Проверка работает без интернета.</p><form id="quizform">'+questions.map(function(q,i){return '<div class="quiz-q"><strong>'+(i+1)+'. '+esc(q[0])+'</strong>'+q[1].map(function(a,j){return '<label class="answer"><input type="radio" name="q'+i+'" value="'+j+'" required>'+esc(a)+'</label>'}).join("")+'</div>'}).join("")+'<button type="submit" class="button primary">Проверить ответы</button><div id="quizresult" aria-live="polite"></div></form></section>';
