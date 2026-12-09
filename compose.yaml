@@ -1,0 +1,18 @@
+services:
+  office-class:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      OFFICE_HOST: "0.0.0.0"
+      OFFICE_PORT: "8000"
+      OFFICE_DATA_DIR: "/data"
+      OFFICE_ADMIN_USERNAME: ${OFFICE_ADMIN_USERNAME:-}
+      OFFICE_ADMIN_PASSWORD: ${OFFICE_ADMIN_PASSWORD:-}
+      OFFICE_SECURE_COOKIES: ${OFFICE_SECURE_COOKIES:-0}
+    volumes:
+      - office_class_data:/data
+    restart: unless-stopped
+
+volumes:
+  office_class_data:
