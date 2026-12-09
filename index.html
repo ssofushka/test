@@ -39,7 +39,7 @@ main{min-width:0;overflow:auto;padding:28px clamp(16px,3vw,48px)}
 .course-title{font:700 clamp(27px,4vw,36px)/1.2 Georgia,serif;color:#113922;margin:8px 0}
 .summary{color:#526f5c;margin:0 0 21px}
 .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:19px 0}
-.tab{padding:12px;border:1px solid var(--line);border-radius:9px;background:white;color:#37664a;font-weight:750;font-size:13px}
+.tab{padding:12px;border:1px solid var(--line);border-radius:9px;background:white;color:#37664a;font-weight:750;font-size:13px;display:flex;align-items:center;justify-content:center;gap:8px}.nav-icon{height:25px;width:25px;flex-shrink:0;object-fit:contain}.tab .nav-icon{height:26px;width:26px}.brand{white-space:nowrap}
 .tab.active{background:#dff0e5;border-color:#86b79a;color:#153f29}
 .panel{padding:19px;border:1px solid var(--line);background:#fff;border-radius:13px}
 .panel h2{font-size:19px;margin:0 0 7px}
@@ -66,7 +66,7 @@ main{min-width:0;overflow:auto;padding:28px clamp(16px,3vw,48px)}
 <script src="data.js"></script>
 </head>
 <body>
-<header class="top"><div class="brand">▦ OFFICE <em>CLASS</em></div><small>Офисные технологии · LibreOffice Calc</small><button class="button" id="homeButton">⌂ Главная</button></header>
+<header class="top"><div class="brand">▦ OFFICE <em>CLASS</em></div><small>Офисные технологии · LibreOffice Calc</small><button class="button" id="homeButton"><img class="nav-icon" src="assets/icons/home.svg" alt="" aria-hidden="true"> Главная</button></header>
 <div class="layout"><aside id="sidebar"></aside><main><div class="wrap" id="content"></div></main></div>
 <script>
 (function(){
@@ -88,7 +88,7 @@ function showLesson(id,keepTab){
 }
 function renderLesson(){
  var l=lesson(current);
- root.innerHTML='<div class="eyebrow" style="color:#348653">УРОК '+num(l.id)+' / 13</div><h1 class="course-title">'+esc(l.title)+'</h1><p class="summary">'+esc(l.description)+'</p><div class="tabs">'+[['slides','▣ Презентация'],['video','▷ Видеоурок'],['practice','▤ Практика'],['quiz','✓ Проверь себя']].map(function(a){return '<button class="tab '+(tab===a[0]?"active":"")+'" data-tab="'+a[0]+'">'+a[1]+'</button>'}).join("")+'</div><div id="panel"></div><div class="bottomnav"><button class="button" data-lesson="'+(l.id-1)+'" '+(l.id===1?"disabled":"")+'>← Предыдущая</button><button class="button primary" data-lesson="'+(l.id+1)+'" '+(l.id===13?"disabled":"")+'>Следующая →</button></div>';
+ root.innerHTML='<div class="eyebrow" style="color:#348653">УРОК '+num(l.id)+' / 13</div><h1 class="course-title">'+esc(l.title)+'</h1><p class="summary">'+esc(l.description)+'</p><div class="tabs">'+[['slides','<img class="nav-icon" src="assets/icons/theory.svg" alt="" aria-hidden="true">Презентация'],['video','<img class="nav-icon" src="assets/icons/video.svg" alt="" aria-hidden="true">Видеоурок'],['practice','<img class="nav-icon" src="assets/icons/practice.svg" alt="" aria-hidden="true">Практика'],['quiz','<img class="nav-icon" src="assets/icons/check.svg" alt="" aria-hidden="true">Проверка']].map(function(a){return '<button class="tab '+(tab===a[0]?"active":"")+'" data-tab="'+a[0]+'">'+a[1]+'</button>'}).join("")+'</div><div id="panel"></div><div class="bottomnav"><button class="button" data-lesson="'+(l.id-1)+'" '+(l.id===1?"disabled":"")+'>← Предыдущая</button><button class="button primary" data-lesson="'+(l.id+1)+'" '+(l.id===13?"disabled":"")+'>Следующая →</button></div>';
  renderPanel();
 }
 function renderPanel(){
