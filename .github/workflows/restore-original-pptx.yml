@@ -1,0 +1,33 @@
+name: Restore original PowerPoint files without layout changes
+on:
+  push:
+    branches: [office-class-website]
+    paths:
+      - scripts/restore_pptx_originals.py
+      - .github/workflows/restore-original-pptx.yml
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch user-uploaded original PPTX assets
+        uses: actions/checkout@v4
+        with:
+          ref: office-class-offline
+          path: originals
+      - name: Remove only class-audience label from original PowerPoint files
+        run: python3 scripts/restore_pptx_originals.py --sources originals/offline/source --output pptx
+      - name: Remove lossy PDFs that shifted typography
+        run: git rm --ignore-unmatch slides/[0-9][0-9].pdf
+      - name: Commit faithful PPTX copies
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pptx
+          if ! git diff --cached --quiet; then
+            git commit -m "Restore exact uploaded PowerPoint slides; remove lossy PDFs [skip ci]"
+            git push
+          fi
