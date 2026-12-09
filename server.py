@@ -207,7 +207,7 @@ class Handler(SimpleHTTPRequestHandler):
             raw += "; Secure"
         return raw
 
-    def connection(self):
+    def db_connect(self):
         db = sqlite3.connect(DATABASE, timeout=15)
         db.row_factory = sqlite3.Row
         return db
@@ -223,7 +223,7 @@ class Handler(SimpleHTTPRequestHandler):
         raw_token = jar[COOKIE_NAME].value
         if len(raw_token) < 24 or len(raw_token) > 160:
             return None
-        with self.connection() as db:
+        with self.db_connect() as db:
             row = db.execute(
                 """SELECT u.*, s.csrf, s.token_hash
                    FROM sessions s JOIN users u ON u.id=s.user_id
@@ -295,7 +295,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/students":
             teacher = self.require("teacher")
             if teacher is None: return
-            with self.connection() as db:
+            with self.db_connect() as db:
                 rows = db.execute(
                     "SELECT * FROM users WHERE role='student' ORDER BY group_name,display_name"
                 ).fetchall()
@@ -303,7 +303,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/submissions":
             actor = self.require()
             if actor is None: return
-            with self.connection() as db:
+            with self.db_connect() as db:
                 if actor["role"] == "teacher":
                     rows = db.execute(
                         "SELECT id,lesson,student,group_name,filename,size,created_at,user_id "
@@ -320,7 +320,7 @@ class Handler(SimpleHTTPRequestHandler):
         if match:
             actor = self.require()
             if actor is None: return
-            with self.connection() as db:
+            with self.db_connect() as db:
                 row = db.execute(
                     "SELECT stored,filename,user_id FROM submissions WHERE id=?",
                     (match.group(1),)
@@ -357,7 +357,7 @@ class Handler(SimpleHTTPRequestHandler):
                 payload = self.json_body()
                 username = normalize_username(payload.get("username"))
                 password = payload.get("password", "")
-                with self.connection() as db:
+                with self.db_connect() as db:
                     row = db.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
                     good = row is not None and row["active"] and verify_password(password, row["password_hash"])
                     if not good:
@@ -373,14 +373,13 @@ class Handler(SimpleHTTPRequestHandler):
                     db.commit()
                 return self.respond(200, {"user": public_user(row), "csrf_token": csrf},
                                     self.set_cookie(token, SESSION_LIFETIME))
-            except (ValueError, TypeError, json.JSONDecodeError) as exc:
-                self.log_message("Login input error type: %s", type(exc).__name__)
+            except (ValueError, TypeError, json.JSONDecodeError):
                 return self.respond(400, {"error": "Проверь данные для входа."})
         actor = self.require()
         if actor is None: return
         if not self.csrf_ok(actor): return
         if path == "/api/auth/logout":
-            with self.connection() as db:
+            with self.db_connect() as db:
                 db.execute("DELETE FROM sessions WHERE token_hash=?", (actor["token_hash"],))
                 db.commit()
             return self.respond(200, {"ok": True}, self.set_cookie("", 0))
@@ -392,7 +391,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if not verify_password(current, actor["password_hash"]):
                     return self.respond(400, {"error": "Текущий пароль неверен."})
                 replacement = password_hash(proposed)
-                with self.connection() as db:
+                with self.db_connect() as db:
                     db.execute("UPDATE users SET password_hash=?,must_change_password=0 WHERE id=?",
                                (replacement, actor["id"]))
                     db.execute("DELETE FROM sessions WHERE user_id=? AND token_hash<>?",
@@ -412,7 +411,7 @@ class Handler(SimpleHTTPRequestHandler):
                 if len(display) < 2:
                     raise ValueError("Укажи имя ученика или его учебный идентификатор.")
                 temp = make_temp_password()
-                with self.connection() as db:
+                with self.db_connect() as db:
                     db.execute("INSERT INTO users VALUES(?,?,?,?,?,?,?,?,?)",
                                (str(uuid.uuid4()), username, display, group, "student",
                                 password_hash(temp), 1, 1, now_utc()))
@@ -427,7 +426,7 @@ class Handler(SimpleHTTPRequestHandler):
             if actor["role"] != "teacher":
                 return self.respond(403, {"error": "Только преподаватель сбрасывает пароли."})
             temp = make_temp_password()
-            with self.connection() as db:
+            with self.db_connect() as db:
                 cursor = db.execute(
                     "UPDATE users SET password_hash=?,must_change_password=1 WHERE id=? AND role='student'",
                     (password_hash(temp), reset.group(1))
@@ -446,7 +445,7 @@ class Handler(SimpleHTTPRequestHandler):
                 enabled = data.get("active")
                 if not isinstance(enabled, bool):
                     raise ValueError("Ожидается логическое поле active.")
-                with self.connection() as db:
+                with self.db_connect() as db:
                     cursor = db.execute(
                         "UPDATE users SET active=? WHERE id=? AND role='student'",
                         (int(enabled), toggle.group(1))
@@ -476,7 +475,7 @@ class Handler(SimpleHTTPRequestHandler):
                 with (UPLOADS / stored).open("xb") as file:
                     file.write(content)
                 try:
-                    with self.connection() as db:
+                    with self.db_connect() as db:
                         db.execute(
                             "INSERT INTO submissions(id,lesson,student,group_name,"
                             "filename,stored,size,created_at,user_id) VALUES(?,?,?,?,?,?,?,?,?)",
