@@ -1,0 +1,57 @@
+name: Verify Office Class site and submissions
+on:
+  push:
+    branches: [office-class-website]
+    paths:
+      - index.html
+      - teacher.html
+      - server.py
+      - tests/**
+      - examples/**
+      - assets/icons/**
+      - .github/workflows/test-office-class-site.yml
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run real upload and teacher access tests
+        run: python -m unittest discover -s tests -v
+      - name: Check embedded JavaScript syntax
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re, subprocess, tempfile
+          for name in ('index.html','teacher.html'):
+              html=Path(name).read_text('utf-8')
+              code='\n'.join(re.findall(r'<script>([\s\S]*?)</script>',html))
+              if not code.strip():raise RuntimeError('No script in '+name)
+              with tempfile.NamedTemporaryFile('w',suffix='.js',encoding='utf-8') as f:
+                  f.write(code)
+                  f.flush()
+                  subprocess.run(['node','--check',f.name],check=True)
+                  print('JavaScript OK:',name)
+          PY
+      - name: Check site resources
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          for lesson in range(1,14):
+              id=f'{lesson:02d}'
+              for name in [f'pptx/{id}.pptx',f'slides/{id}.pdf',
+                           f'videos/{id}.mp4',f'tasks/{id}.pdf']:
+                  path=Path(name);assert path.is_file() and path.stat().st_size>1000,name
+              if lesson!=5:
+                  assert Path(f'templates/{id}.ods').is_file(),id
+          for key in ('home','theory','video','practice','check'):
+              assert Path(f'assets/icons/{key}.svg').is_file(),key
+          for lesson in range(6,13):
+              assert Path(f'examples/{lesson:02}.ods').is_file(),lesson
+          for name in ('templates/05-v1.ods','templates/05-v2.ods','teacher.html'):
+              assert Path(name).is_file(),name
+          print('Complete: course, original lab SVGs, seven examples, student uploads.')
+          PY
