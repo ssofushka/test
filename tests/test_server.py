@@ -181,6 +181,46 @@ class AccountTests(unittest.TestCase):
         code,_,_=self.json_call("GET","/api/auth/me",cookie=teacher_cookie)
         self.assertEqual(code,401)
 
+    def test_examples_are_teacher_only_and_static_paths_blocked(self):
+        for path in ("/examples/01.ods", "/x/../examples/01.ods",
+                     "/teacher/assessment-sheet.ods", "/examples/",
+                     "/teacher/"):
+            status, _, _ = self.req("GET", path)
+            self.assertEqual(status, 404, path)
+            status, _, _ = self.req("HEAD", path)
+            self.assertEqual(status, 404, path)
+        status, _, _ = self.req("GET", "/api/examples/01.ods")
+        self.assertEqual(status, 401)
+        teacher_cookie, teacher_csrf, _ = self.teacher()
+        username, temporary = self.make_student(teacher_cookie, teacher_csrf)
+        student_cookie, _, _ = self.signin(username, temporary)
+        status, _, _ = self.req("GET", "/api/examples/01.ods",
+                                headers={"Cookie": student_cookie})
+        self.assertEqual(status, 403)
+        status, content, headers = self.req(
+            "GET", "/api/examples/01.ods", headers={"Cookie": teacher_cookie}
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(zipfile.is_zipfile(io.BytesIO(content)))
+        self.assertIn("attachment", headers.get("Content-Disposition", ""))
+        status, rubric, _ = self.req(
+            "GET", "/api/teacher/assessment-sheet", headers={"Cookie": teacher_cookie}
+        )
+        self.assertEqual(status, 200)
+        self.assertTrue(zipfile.is_zipfile(io.BytesIO(rubric)))
+        student_html = Path("index.html").read_text(encoding="utf-8")
+        self.assertNotIn("examples/", student_html)
+        self.assertNotIn("teacher/assessment-sheet.ods", student_html)
+
+    def test_demo_cannot_bind_public_interface(self):
+        original = server.DEMO_MODE
+        try:
+            server.DEMO_MODE = True
+            with self.assertRaises(RuntimeError):
+                server.create_server("0.0.0.0", 0)
+        finally:
+            server.DEMO_MODE = original
+
     def test_no_open_self_registration_or_code_download(self):
         code,_,_=self.json_call("POST","/api/auth/register",{"username":"bad"})
         self.assertEqual(code,401)  # Unknown private POST requires authentication.
