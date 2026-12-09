@@ -5,11 +5,14 @@ on:
     paths:
       - index.html
       - teacher.html
+      - start_demo.py
       - account.html
       - login.html
       - server.py
       - tests/**
       - examples/**
+      - pptx/**
+      - .github/workflows/restore-original-pptx.yml
       - assets/icons/**
       - .github/workflows/test-office-class-site.yml
   workflow_dispatch:
@@ -44,11 +47,14 @@ jobs:
           from pathlib import Path
           for lesson in range(1,14):
               id=f'{lesson:02d}'
-              for name in [f'pptx/{id}.pptx',f'slides/{id}.pdf',
+              for name in [f'pptx/{id}.pptx',
                            f'videos/{id}.mp4',f'tasks/{id}.pdf']:
                   path=Path(name);assert path.is_file() and path.stat().st_size>1000,name
               if lesson!=5:
                   assert Path(f'templates/{id}.ods').is_file(),id
+          # Converted PDFs distorted typography and must not be published.
+          assert not list(Path('slides').glob('*.pdf')), 'Lossy slide PDFs still present'
+          assert 'slides/' not in Path('index.html').read_text('utf-8'), 'Student page still embeds PDFs'
           for key in ('home','theory','video','practice','check'):
               assert Path(f'assets/icons/{key}.svg').is_file(),key
           for lesson in list(range(1,5))+list(range(6,13)):
