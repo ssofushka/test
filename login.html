@@ -14,11 +14,13 @@ input:focus-visible,button:focus-visible{outline:2px solid #e8a43f;outline-offse
 button{width:100%;background:var(--forest);color:white;border:0;padding:13px;border-radius:9px;font:inherit;font-weight:800;cursor:pointer;margin-top:22px}
 button:disabled{opacity:.55}#status{margin-top:14px;color:#8a3525;font-size:13px;min-height:18px}
 .icon{width:50px;height:50px}footer{margin-top:20px;text-align:center;font-size:13px}footer a{color:#286847}
+.demo-hint{margin:16px 0;padding:13px;border:1px solid #dcbf7c;border-radius:10px;background:#fff8e9;color:#513c1c}.demo-hint p{margin:7px 0;color:#513c1c}.demo-hint code{background:white;padding:2px 6px;border-radius:4px}.demo-hint strong{font-size:13px}
 </style></head>
 <body><header><a href="index.html">← OFFICE CLASS</a></header>
 <main><img class="icon" src="assets/icons/home.svg" alt="">
 <h1>Вход в учебник</h1>
 <p>Используй логин и временный пароль, которые выдал преподаватель. После первого входа замени временный пароль на свой.</p>
+<div id="demoHint" class="demo-hint" hidden><strong>Тестовый аккаунт преподавателя (только на этом компьютере)</strong><p>Логин: <code>teacher-demo</code></p><p>Пароль: <code>DemoTeacher2026!</code></p></div>
 <form id="loginForm">
 <label for="username">Логин</label><input id="username" name="username" autocomplete="username" maxlength="40" required>
 <label for="password">Пароль</label><input id="password" name="password" autocomplete="current-password" type="password" required>
@@ -30,6 +32,7 @@ button:disabled{opacity:.55}#status{margin-top:14px;color:#8a3525;font-size:13px
 <script>
 (async function(){
 "use strict";
+try{var health=await fetch("api/health",{cache:"no-store"});if(health.ok&&(await health.json()).demo)document.getElementById("demoHint").hidden=false}catch(err){}
 try{var check=await fetch("api/auth/me",{cache:"no-store",credentials:"same-origin"});if(check.ok){var data=await check.json();location.replace(data.user.role==="teacher"?"teacher.html":"account.html");return}}catch(err){}
 document.getElementById("loginForm").addEventListener("submit",async function(event){
 event.preventDefault();
