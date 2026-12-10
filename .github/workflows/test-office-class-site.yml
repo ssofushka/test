@@ -12,6 +12,7 @@ on:
       - tests/**
       - examples/**
       - pptx/**
+      - slides/**
       - .github/workflows/restore-original-pptx.yml
       - assets/icons/**
       - .github/workflows/test-office-class-site.yml
@@ -54,7 +55,9 @@ jobs:
                   assert Path(f'templates/{id}.ods').is_file(),id
           # Converted PDFs distorted typography and must not be published.
           assert not list(Path('slides').glob('*.pdf')), 'Lossy slide PDFs still present'
-          assert 'slides/' not in Path('index.html').read_text('utf-8'), 'Student page still embeds PDFs'
+          html = Path('index.html').read_text('utf-8')
+          assert '.pdf#page=' not in html, 'Student page still embeds shifted presentation PDFs'
+          assert '.webp' in html and 'slideImage' in html, 'Slide image viewer is missing'
           for key in ('home','theory','video','practice','check'):
               assert Path(f'assets/icons/{key}.svg').is_file(),key
           for lesson in list(range(1,5))+list(range(6,13)):
