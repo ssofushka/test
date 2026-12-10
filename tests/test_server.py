@@ -181,6 +181,16 @@ class AccountTests(unittest.TestCase):
         code,_,_=self.json_call("GET","/api/auth/me",cookie=teacher_cookie)
         self.assertEqual(code,401)
 
+    def test_published_slide_image_can_be_viewed_without_login(self):
+        path = "/slides/01/001.webp"
+        status, content, headers = self.req("GET", path)
+        self.assertEqual(status, 200)
+        self.assertGreater(len(content), 500)
+        self.assertEqual(content[:4], b"RIFF")
+        self.assertEqual(content[8:12], b"WEBP")
+        self.assertIn("image/webp", headers.get("Content-Type", ""))
+        self.assertIn("max-age", headers.get("Cache-Control", ""))
+
     def test_examples_are_teacher_only_and_static_paths_blocked(self):
         for path in ("/examples/01.ods", "/x/../examples/01.ods",
                      "/teacher/assessment-sheet.ods", "/examples/",
