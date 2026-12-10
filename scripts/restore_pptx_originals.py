@@ -20,7 +20,9 @@ SLIDE_FILE = re.compile(r"ppt/slides/slide[0-9]+\.xml$")
 PARA = re.compile(rb"<a:p(?:\s[^>]*)?>.*?</a:p>", re.DOTALL)
 TEXT = re.compile(rb"(<a:t(?:\s[^>]*)?>)(.*?)(</a:t>)", re.DOTALL)
 # Avoid changing exercise content such as 10А, 10Б or "10 классов".
-LABEL = re.compile(r"(?<![\w])(?:10\s*класс|1\s*0\s*к\s*л\s*а\s*с\s*с)(?![\w])", re.I)
+# Also remove a trailing audience-label separator to avoid a double bullet
+# such as "ИНФОРМАТИКА · · LIBREOFFICE CALC" on title slides.
+LABEL = re.compile(r"(?<![\w])(?:10\s*класс|1\s*0\s*к\s*л\s*а\s*с\s*с)(?:\s*[·•|]\s*)?(?![\w])", re.I)
 
 
 def patch_paragraph(raw):
