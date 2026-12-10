@@ -106,6 +106,11 @@ def main():
         "pages": {f"{id:02d}": count for id, count in COUNTS.items()},
         "format": "webp",
         "width": 1920,
+        "font_substitutions": {
+            "Calibri": "Carlito",
+            "Cambria": "Caladea",
+            "Courier New": "Liberation Mono"
+        },
     }
     (OUTPUT / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
