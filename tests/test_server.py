@@ -188,8 +188,9 @@ class AccountTests(unittest.TestCase):
         self.assertGreater(len(content), 500)
         self.assertEqual(content[:4], b"RIFF")
         self.assertEqual(content[8:12], b"WEBP")
-        self.assertIn("image/webp", headers.get("Content-Type", ""))
-        self.assertIn("max-age", headers.get("Cache-Control", ""))
+        header_values = {key.lower(): value for key, value in headers.items()}
+        self.assertIn("image/webp", header_values.get("content-type", ""))
+        self.assertIn("max-age", header_values.get("cache-control", ""))
 
     def test_examples_are_teacher_only_and_static_paths_blocked(self):
         for path in ("/examples/01.ods", "/x/../examples/01.ods",
