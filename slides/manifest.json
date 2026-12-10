@@ -17,5 +17,10 @@
     "13": 16
   },
   "format": "webp",
-  "width": 1920
+  "width": 1920,
+  "font_substitutions": {
+    "Calibri": "Carlito",
+    "Cambria": "Caladea",
+    "Courier New": "Liberation Mono"
+  }
 }
