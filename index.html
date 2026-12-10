@@ -62,6 +62,30 @@ main{min-width:0;overflow:auto;padding:28px clamp(16px,3vw,48px)}
 @media(prefers-reduced-motion:reduce){.tile{transform:none!important}}
 .resource-row{display:flex;gap:10px;flex-wrap:wrap;margin:15px 0}.resource-group{margin-top:17px;border-radius:11px;background:#f4faf6;border:1px solid #d5e7db;padding:15px}.resource-group h3{margin:0 0 9px;font-size:15px;color:#24563c}.resource-group .note{margin:8px 0 0}.resource-group .resource-row{margin:0}.pptx-original{margin-top:16px;background:#eff6f0;border:1px solid #d5e7db;border-radius:14px;padding:clamp(20px,4vw,36px);text-align:center}.pptx-original h3{margin:12px 0 7px;font:700 23px/1.2 Georgia,serif}.pptx-original p{max-width:620px;margin:9px auto 17px;color:#577061}.pptx-original .note{font-size:12px}.pptx-mark{width:80px;height:80px;margin:auto;background:white;border-radius:18px;display:grid;place-items:center}.pptx-mark .nav-icon{height:60px;width:60px}.resource-group label{display:block;color:#315b40;margin:11px 0 5px;font-weight:700;font-size:13px}.resource-group input:not([type=hidden]){display:block;width:100%;max-width:480px;padding:10px 12px;border:1px solid #b9cbbf;border-radius:8px;background:white;font:inherit}.resource-group input[type=file]{font-size:13px}.teacher-menu{color:#cde1d4;text-decoration:none;font-size:12px;margin-right:8px}.teacher-menu:hover{text-decoration:underline}
 @media(max-width:500px){.tabs{grid-template-columns:repeat(2,1fr)}}
+
+/* Rasterized full slide frames: no browser typography reflow. */
+.slide-stage{background:#e2ebe6;position:relative;margin:18px 0 12px;min-height:280px;border-radius:12px;overflow:hidden;display:grid;place-items:center}
+.slide-stage>img{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain;background:white;box-shadow:0 6px 26px #0f291a24;user-select:none;-webkit-user-drag:none}
+.slide-fullscreen{position:absolute;right:13px;top:13px;z-index:2;background:#123d29dd;color:white;border:1px solid #ffffff88;border-radius:9px;padding:7px 13px;font-size:26px;line-height:1;cursor:pointer}
+.slide-fullscreen:hover{background:#082c17}
+.slide-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.slide-thumbs-details{margin-top:19px;border-top:1px solid var(--line);padding-top:13px}
+.slide-thumbs-details summary{cursor:pointer;color:#285d3b;font-weight:750;font-size:13px}
+.slide-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:10px;margin-top:12px;max-height:390px;overflow-y:auto;padding:4px 2px 6px}
+.slide-thumb{background:#fff;border:2px solid #d5e6db;border-radius:9px;padding:3px;overflow:hidden;color:#3b604b;display:flex;flex-direction:column;align-items:center;gap:3px}
+.slide-thumb img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#fff}
+.slide-thumb span{font-size:12px;font-weight:750}
+.slide-thumb.active{border-color:#268457;background:#e6f4ea}
+.slide-float-controls{display:none}
+.slide-stage:fullscreen{border-radius:0;margin:0;width:100vw;height:100vh;background:#091710;display:flex;align-items:center;justify-content:center}
+.slide-stage:fullscreen>img{width:100%;height:100%;max-height:100vh;object-fit:contain;box-shadow:none;background:transparent}
+.slide-stage:fullscreen .slide-fullscreen{top:18px;right:20px}
+.slide-stage:fullscreen .slide-float-controls{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:15px;background:#082818c7;border-radius:40px;padding:7px 10px;color:white;font-size:13px}
+.slide-float-controls button{border:0;border-radius:50%;background:#e4efe6;color:#12492d;width:39px;height:39px;font-size:22px;cursor:pointer}
+.slide-float-controls button:disabled{opacity:.4}
+#slideError[hidden]{display:none}
+@media(max-width:680px){.slide-toolbar .counter{order:-1;width:100%;text-align:center}.slide-stage{min-height:180px}.slide-fullscreen{font-size:19px;padding:6px 10px}.slide-thumbs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
 </style>
 <script src="data.js"></script>
 </head>
@@ -73,8 +97,9 @@ main{min-width:0;overflow:auto;padding:28px clamp(16px,3vw,48px)}
 "use strict";
 var data=window.OFFICE_CLASS_DATA;
 var lessons=data.lessons,quizzes=data.quizzes,side=document.getElementById("sidebar"),root=document.getElementById("content");
-var current=0,tab="slides",page=1,authSession=null;
+var current=0,tab="slides",page=1,authSession=null,thumbsOpen=false;
 function num(id){return String(id).padStart(2,"0")}
+function slidePath(id,n){return "slides/"+num(id)+"/"+String(n).padStart(3,"0")+".webp"}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function lesson(id){return lessons.filter(function(x){return x.id===id})[0]}
 function renderSidebar(){side.innerHTML="<h2>Содержание</h2>"+lessons.map(function(l){return '<button class="lessonlink '+(current===l.id?"selected":"")+'" data-lesson="'+l.id+'"><span>'+num(l.id)+'</span>'+esc(l.title)+'</button>'}).join("")}
@@ -84,7 +109,7 @@ function home(){
  root.innerHTML='<section class="cover"><div><div class="eyebrow">ИНТЕРАКТИВНЫЙ УЧЕБНИК</div><h1>Офисные технологии</h1><p>Все занятия LibreOffice Calc в одном месте. Оригинальные презентации, видеоуроки, практические задания и проверка знаний.</p><button class="button light" data-lesson="1">Открыть первую тему →</button></div><div class="sheetart"><div class="sheethead">▦ Таблица расчётов</div><div class="cells">'+cells.map(function(v){return "<span>"+v+"</span>"}).join("")+'</div></div></section><h2 style="margin-top:28px">Темы курса</h2><div class="grid">'+lessons.map(function(l){return '<button class="tile" data-lesson="'+l.id+'"><small>ТЕМА '+num(l.id)+'</small><strong>'+esc(l.title)+'</strong><p>'+esc(l.description)+'</p></button>'}).join("")+'</div>';
 }
 function showLesson(id,keepTab){
- if(!lesson(id))return;current=id;page=1;if(!keepTab)tab="slides";renderSidebar();renderLesson();document.querySelector("main").scrollTop=0;window.scrollTo(0,0);
+ if(!lesson(id))return;current=id;page=1;thumbsOpen=false;if(!keepTab)tab="slides";renderSidebar();renderLesson();document.querySelector("main").scrollTop=0;window.scrollTo(0,0);
 }
 function renderLesson(){
  var l=lesson(current);
@@ -95,7 +120,25 @@ function renderPanel(){
  var l=lesson(current);var p=document.getElementById("panel");if(!p)return;
  if(tab==="slides"){
   var presentation="pptx/"+num(l.id)+".pptx";
-  p.innerHTML='<section class="panel"><div class="controls"><div><h2>Оригинальная презентация</h2><p class="meta">PowerPoint · '+l.pages+' слайдов · исходные шрифты и оформление</p></div></div><div class="pptx-original"><div class="pptx-mark"><img class="nav-icon" src="assets/icons/theory.svg" alt="" aria-hidden="true"></div><h3>Презентация к теме '+num(l.id)+'</h3><p>Это исходный файл PPTX, в котором удалена только надпись «10 класс». Форматирование, изображения и положение элементов не пересоздавались.</p><a class="button primary" href="'+presentation+'" download>Скачать оригинальную презентацию PPTX ↓</a><p class="note">Открой скачанный файл в Microsoft PowerPoint или другом редакторе, поддерживающем PPTX. Прежний встроенный просмотр PDF отключён: именно конвертация приводила к смещению текста.</p></div></section>';
+  var thumbHtml=Array.from({length:l.pages},function(_,i){var n=i+1;
+   return '<button type="button" class="slide-thumb '+(n===page?'active':'')+'" data-page-to="'+n+'" aria-label="Открыть слайд '+n+'" '+(n===page?'aria-current="true"':'')+'><img loading="lazy" decoding="async" src="'+slidePath(l.id,n)+'" alt=""><span>'+n+'</span></button>';
+  }).join("");
+  p.innerHTML='<section class="panel slides-panel"><div class="controls"><div><h2>Презентация</h2><p class="meta">Слайды оригинальной презентации · '+l.pages+' шт.</p></div><a class="button" href="'+presentation+'" download>↓ Скачать PPTX</a></div>'+
+   '<div class="slide-stage" id="slideStage" aria-label="Просмотр слайдов">'+
+   '<img id="slideImage" src="'+slidePath(l.id,page)+'" alt="Слайд '+page+' из '+l.pages+'" draggable="false" decoding="async">'+
+   '<button type="button" class="slide-fullscreen" data-fullscreen="true" title="Открыть на весь экран" aria-label="Открыть презентацию на весь экран">⛶</button>'+
+   '<div class="slide-float-controls"><button type="button" data-page="-1" aria-label="Предыдущий слайд">←</button><span id="slideFloatCount">'+page+' / '+l.pages+'</span><button type="button" data-page="1" aria-label="Следующий слайд">→</button></div>'+
+   '</div>'+
+   '<div class="slide-toolbar"><button type="button" class="button" data-page="-1" '+(page===1?'disabled':'')+'>← Назад</button>'+
+   '<span id="slideCounter" class="counter" role="status" aria-live="polite">Слайд '+page+' из '+l.pages+'</span>'+
+   '<button type="button" class="button primary" data-page="1" '+(page===l.pages?'disabled':'')+'>Далее →</button></div>'+
+   '<p class="note">Листай стрелками на клавиатуре или кнопками. Для демонстрации на экране нажми ⛶. Слайды отображаются целыми изображениями, поэтому шрифты и переносы не зависят от браузера.</p>'+
+   '<div id="slideError" class="warn" hidden>Не удалось загрузить изображение слайда. Можно скачать исходный PPTX выше.</div>'+
+   '<details id="slideThumbs" class="slide-thumbs-details" '+(thumbsOpen?'open':'')+'><summary>Все слайды · '+l.pages+'</summary><div class="slide-thumbs">'+thumbHtml+'</div></details>'+
+   '</section>';
+  var preview=document.getElementById("slideImage");
+  if(preview){preview.addEventListener("error",function(){var error=document.getElementById("slideError");if(error)error.hidden=false});
+    preview.addEventListener("load",function(){var error=document.getElementById("slideError");if(error)error.hidden=true});}
  }else if(tab==="video"){
   p.innerHTML='<section class="panel video"><h2>Видеоурок</h2><p class="meta">Короткое объяснение темы с анимацией таблиц и формул.</p><video controls preload="metadata" playsinline src="videos/'+num(l.id)+'.mp4">Для просмотра открой файл MP4 из папки videos.</video><a class="button" href="videos/'+num(l.id)+'.mp4" download>Скачать видео ↓</a></section>';
  }else if(tab==="practice"){
@@ -137,13 +180,40 @@ async function checkUploadAvailability(){
  if(document.contains(form))status.innerHTML='Чтобы сдать работу, <a href="login.html">войди в ученический аккаунт</a>. Просмотр материалов доступен без входа.';
  }
 }
-function goPage(delta){if(tab!=="slides"||!current)return;var l=lesson(current);var n=Math.max(1,Math.min(l.pages,page+delta));if(n===page)return;page=n;renderPanel()}
+function showSlide(n){
+ if(!current||tab!=="slides")return;
+ var l=lesson(current),newPage=Math.max(1,Math.min(l.pages,n));
+ if(newPage===page)return;
+ page=newPage;
+ var picture=document.getElementById("slideImage");
+ if(!picture){renderPanel();return}
+ picture.src=slidePath(current,page);
+ picture.alt="Слайд "+page+" из "+l.pages;
+ var status=document.getElementById("slideCounter");if(status)status.textContent="Слайд "+page+" из "+l.pages;
+ var floatCount=document.getElementById("slideFloatCount");if(floatCount)floatCount.textContent=page+" / "+l.pages;
+ document.querySelectorAll('[data-page="-1"]').forEach(function(b){b.disabled=page===1});
+ document.querySelectorAll('[data-page="1"]').forEach(function(b){b.disabled=page===l.pages});
+ document.querySelectorAll("[data-page-to]").forEach(function(button){
+  var active=Number(button.getAttribute("data-page-to"))===page;
+  button.classList.toggle("active",active);
+  if(active)button.setAttribute("aria-current","true");else button.removeAttribute("aria-current");
+ });
+ var next=page+1;if(next<=l.pages){var preload=new Image();preload.src=slidePath(current,next)}
+}
+function goPage(delta){showSlide(page+delta)}
+function slideFullscreen(){
+ var element=document.getElementById("slideStage");if(!element)return;
+ if(document.fullscreenElement){if(document.exitFullscreen)document.exitFullscreen()}
+ else if(element.requestFullscreen)element.requestFullscreen()
+}
 document.getElementById("homeButton").onclick=home;
 document.addEventListener("click",function(e){
- var b=e.target.closest("[data-lesson],[data-tab],[data-page]");if(!b)return;
+ var b=e.target.closest("[data-lesson],[data-tab],[data-page],[data-page-to],[data-fullscreen]");if(!b)return;
  if(b.hasAttribute("data-lesson")){var n=Number(b.getAttribute("data-lesson"));if(n>=1&&n<=13)showLesson(n);}
  else if(b.hasAttribute("data-tab")){tab=b.getAttribute("data-tab");renderLesson();}
  else if(b.hasAttribute("data-page"))goPage(Number(b.getAttribute("data-page")));
+ else if(b.hasAttribute("data-page-to"))showSlide(Number(b.getAttribute("data-page-to")));
+ else if(b.hasAttribute("data-fullscreen"))slideFullscreen();
 });
 document.addEventListener("submit",async function(event){
  if(event.target.id!=="submitWork")return;event.preventDefault();
@@ -170,6 +240,7 @@ document.addEventListener("submit",function(e){
  var answer=document.getElementById("quizresult");answer.innerHTML='<div class="'+(score===qs.length?"good":"warn")+'">Правильных ответов: '+score+' из '+qs.length+'.</div>';
  try{localStorage.setItem("office-class-quiz-"+current,String(score))}catch(err){}
 });
+document.addEventListener("toggle",function(e){if(e.target.id==="slideThumbs")thumbsOpen=e.target.open},true);
 document.addEventListener("keydown",function(e){if(!current||tab!=="slides"||e.target.matches("input,textarea"))return;if(e.key==="ArrowLeft")goPage(-1);if(e.key==="ArrowRight")goPage(1)});
 home();
 refreshAuthState();
