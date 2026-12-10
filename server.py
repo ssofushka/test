@@ -191,7 +191,11 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "same-origin")
         self.send_header("X-Frame-Options", "SAMEORIGIN")
-        self.send_header("Cache-Control", "no-store")
+        pathname = unquote(urlsplit(self.path).path)
+        if re.fullmatch(r"/slides/[0-9]{2}/[0-9]{3}\.webp", pathname):
+            self.send_header("Cache-Control", "public, max-age=3600")
+        else:
+            self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
     def respond(self, status, value, cookie=None):
