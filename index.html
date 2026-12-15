@@ -87,10 +87,12 @@ main{min-width:0;overflow:auto;padding:28px clamp(16px,3vw,48px)}
 @media(max-width:680px){.slide-toolbar .counter{order:-1;width:100%;text-align:center}.slide-stage{min-height:180px}.slide-fullscreen{font-size:19px;padding:6px 10px}.slide-thumbs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 </style>
+<link rel="stylesheet" href="site-v2.css">
 <script src="data.js"></script>
+<script src="interactive.js"></script>
 </head>
 <body>
-<header class="top"><div class="brand">▦ OFFICE <em>CLASS</em></div><small>Офисные технологии · LibreOffice Calc</small><a class="teacher-menu" id="accountLink" href="login.html">Войти</a><button class="button" id="homeButton"><img class="nav-icon" src="assets/icons/home.svg" alt="" aria-hidden="true"> Главная</button></header>
+<header class="top"><a class="brand brand-link" href="#home" id="brandHome" aria-label="На главную Office Class">▦ OFFICE <em>CLASS</em></a><button type="button" class="toggle-sidebar" id="sidebarToggle" aria-expanded="true" aria-controls="sidebar">⟨ Свернуть содержание</button><small>Офисные технологии · LibreOffice Calc</small><a class="teacher-menu" id="accountLink" href="login.html">Войти</a><button class="button" id="homeButton"><img class="nav-icon" src="assets/icons/home.svg" alt="" aria-hidden="true"> Главная</button></header>
 <div class="layout"><aside id="sidebar"></aside><main><div class="wrap" id="content"></div></main></div>
 <script>
 (function(){
@@ -109,12 +111,33 @@ function home(){
  root.innerHTML='<section class="cover"><div><div class="eyebrow">ИНТЕРАКТИВНЫЙ УЧЕБНИК</div><h1>Офисные технологии</h1><p>Все занятия LibreOffice Calc в одном месте. Оригинальные презентации, видеоуроки, практические задания и проверка знаний.</p><button class="button light" data-lesson="1">Открыть первую тему →</button></div><div class="sheetart"><div class="sheethead">▦ Таблица расчётов</div><div class="cells">'+cells.map(function(v){return "<span>"+v+"</span>"}).join("")+'</div></div></section><h2 style="margin-top:28px">Темы курса</h2><div class="grid">'+lessons.map(function(l){return '<button class="tile" data-lesson="'+l.id+'"><small>ТЕМА '+num(l.id)+'</small><strong>'+esc(l.title)+'</strong><p>'+esc(l.description)+'</p></button>'}).join("")+'</div>';
 }
 function showLesson(id,keepTab){
- if(!lesson(id))return;current=id;page=1;thumbsOpen=false;if(!keepTab)tab="slides";renderSidebar();renderLesson();document.querySelector("main").scrollTop=0;window.scrollTo(0,0);
+ if(!lesson(id))return;current=id;page=1;thumbsOpen=false;if(!keepTab)tab="slides";renderSidebar();renderLesson();document.querySelector("main").scrollTop=0;window.scrollTo(0,0);markLessonVisited(id);
 }
 function renderLesson(){
  var l=lesson(current);
- root.innerHTML='<div class="eyebrow" style="color:#348653">УРОК '+num(l.id)+' / 13</div><h1 class="course-title">'+esc(l.title)+'</h1><p class="summary">'+esc(l.description)+'</p><div class="tabs">'+[['slides','<img class="nav-icon" src="assets/icons/theory.svg" alt="" aria-hidden="true">Презентация'],['video','<img class="nav-icon" src="assets/icons/video.svg" alt="" aria-hidden="true">Видеоурок'],['practice','<img class="nav-icon" src="assets/icons/practice.svg" alt="" aria-hidden="true">Практика'],['quiz','<img class="nav-icon" src="assets/icons/check.svg" alt="" aria-hidden="true">Проверка']].map(function(a){return '<button class="tab '+(tab===a[0]?"active":"")+'" data-tab="'+a[0]+'">'+a[1]+'</button>'}).join("")+'</div><div id="panel"></div><div class="bottomnav"><button class="button" data-lesson="'+(l.id-1)+'" '+(l.id===1?"disabled":"")+'>← Предыдущая</button><button class="button primary" data-lesson="'+(l.id+1)+'" '+(l.id===13?"disabled":"")+'>Следующая →</button></div>';
+ root.innerHTML='<div class="eyebrow" style="color:#348653">УРОК '+num(l.id)+' / 13</div><h1 class="course-title">'+esc(l.title)+'</h1><p class="summary">'+esc(l.description)+'</p><div class="tabs">'+[['slides','<img class="nav-icon" src="assets/icons/theory.svg" alt="" aria-hidden="true">Презентация'],['video','<img class="nav-icon" src="assets/icons/video.svg" alt="" aria-hidden="true">Видеоурок'],['practice','<img class="nav-icon" src="assets/icons/practice.svg" alt="" aria-hidden="true">Практика'],['quiz','<img class="nav-icon" src="assets/icons/check.svg" alt="" aria-hidden="true">Тренажёр']].map(function(a){return '<button class="tab '+(tab===a[0]?"active":"")+'" data-tab="'+a[0]+'">'+a[1]+'</button>'}).join("")+'</div><div id="panel"></div><div class="bottomnav"><button class="button" data-lesson="'+(l.id-1)+'" '+(l.id===1?"disabled":"")+'>← Предыдущая</button><button class="button primary" data-lesson="'+(l.id+1)+'" '+(l.id===13?"disabled":"")+'>Следующая →</button></div>';
  renderPanel();
+}
+function toggleSidebar(force){
+ var collapsed=typeof force==="boolean"?force:!document.body.classList.contains("sidebar-collapsed");
+ document.body.classList.toggle("sidebar-collapsed",collapsed);
+ var button=document.getElementById("sidebarToggle"),panel=document.getElementById("sidebar");
+ panel.inert=collapsed;
+ panel.setAttribute("aria-hidden",collapsed?"true":"false");
+ button.setAttribute("aria-expanded",collapsed?"false":"true");
+ button.textContent=collapsed?"☰ Содержание":"⟨ Свернуть содержание";
+ try{localStorage.setItem("office-class-sidebar",collapsed?"closed":"open")}catch(err){}
+}
+async function markLessonVisited(lessonId){
+ try{
+ var me=await fetch("api/auth/me",{credentials:"same-origin",cache:"no-store"});
+ if(!me.ok)return;
+ var auth=await me.json();
+ if(auth.user.role!=="student")return;
+ await fetch("api/progress/visit",{method:"POST",credentials:"same-origin",
+ headers:{"Content-Type":"application/json","X-CSRF-Token":auth.csrf_token},
+ body:JSON.stringify({lesson:lessonId})});
+ }catch(err){}
 }
 function renderPanel(){
  var l=lesson(current);var p=document.getElementById("panel");if(!p)return;
@@ -151,8 +174,9 @@ function renderPanel(){
   p.innerHTML='<section class="panel"><div class="controls"><div><h2>Практическое задание</h2><p class="meta">Оригинальное условие задания и заготовка LibreOffice Calc</p></div><div class="controls"><a class="button" href="'+assignment+'" target="_blank" rel="noopener">Открыть PDF ↗</a><a class="button" href="'+assignment+'" download>↓ Скачать задание (PDF)</a></div></div><div class="frame"><iframe title="Задание к теме '+l.id+'" src="'+assignment+'#toolbar=0"></iframe></div><div class="resource-group"><h3>Файл для выполнения работы</h3>'+template+'</div>'+bank+upload+'</section>';
   checkUploadAvailability();
  }else{
-  var questions=quizzes[String(l.id)]||[];
-  p.innerHTML='<section class="panel"><h2>Проверь себя</h2><p class="meta">Выбери один ответ на каждый вопрос. Проверка работает без интернета.</p><form id="quizform">'+questions.map(function(q,i){return '<div class="quiz-q"><strong>'+(i+1)+'. '+esc(q[0])+'</strong>'+q[1].map(function(a,j){return '<label class="answer"><input type="radio" name="q'+i+'" value="'+j+'" required>'+esc(a)+'</label>'}).join("")+'</div>'}).join("")+'<button type="submit" class="button primary">Проверить ответы</button><div id="quizresult" aria-live="polite"></div></form></section>';
+  p.innerHTML='<div class="trainer-loading">▦ Загружаем тренажёр по теме…</div>';
+  if(window.OfficeTrainer)window.OfficeTrainer.render(p,l.id);
+  else p.innerHTML='<div class="warn">Интерактивный тренажёр временно недоступен.</div>';
  }
 }
 async function refreshAuthState(){
@@ -233,15 +257,11 @@ document.addEventListener("submit",async function(event){
  }catch(err){help.textContent="Не удалось отправить работу: "+err.message}
  finally{button.disabled=false}
 });
-document.addEventListener("submit",function(e){
- if(e.target.id!=="quizform")return;e.preventDefault();
- var qs=quizzes[String(current)]||[];var score=0;
- for(var i=0;i<qs.length;i++){var selected=e.target.querySelector('input[name="q'+i+'"]:checked');if(!selected){document.getElementById("quizresult").innerHTML='<div class="warn">Ответь на все вопросы.</div>';return}if(Number(selected.value)===qs[i][2])score++;}
- var answer=document.getElementById("quizresult");answer.innerHTML='<div class="'+(score===qs.length?"good":"warn")+'">Правильных ответов: '+score+' из '+qs.length+'.</div>';
- try{localStorage.setItem("office-class-quiz-"+current,String(score))}catch(err){}
-});
 document.addEventListener("toggle",function(e){if(e.target.id==="slideThumbs")thumbsOpen=e.target.open},true);
 document.addEventListener("keydown",function(e){if(!current||tab!=="slides"||e.target.matches("input,textarea"))return;if(e.key==="ArrowLeft")goPage(-1);if(e.key==="ArrowRight")goPage(1)});
+document.getElementById("brandHome").addEventListener("click",function(event){event.preventDefault();home();document.querySelector("main").scrollTop=0;window.scrollTo(0,0)});
+document.getElementById("sidebarToggle").addEventListener("click",function(){toggleSidebar()});
+try{toggleSidebar(localStorage.getItem("office-class-sidebar")==="closed")}catch(err){toggleSidebar(false)}
 home();
 refreshAuthState();
 })();
