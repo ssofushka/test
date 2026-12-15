@@ -32,6 +32,7 @@ tr:hover td{background:#f9fbf9}
 .secret code{font-size:16px;word-break:break-all;background:white;padding:5px;border-radius:5px}
 .hidden{display:none!important}.icon{width:40px;height:40px}.example-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.example-link{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:8px;color:#24583b;text-decoration:none;background:#f7faf8;font-size:13px;font-weight:650}.example-link span{flex:1}.example-link b{white-space:nowrap;color:#2c8152}.example-link:hover{border-color:#8aba9f}@media(max-width:720px){.example-grid{grid-template-columns:1fr}}
 @media(max-width:750px){.form-grid{grid-template-columns:1fr}.panel{padding:15px}}
+.bulk-accounts{margin-top:16px;border-top:1px solid #dfece4;padding-top:13px}.bulk-accounts summary{font-weight:800;color:#276946;cursor:pointer}.bulk-accounts textarea{width:100%;margin:12px 0;border:1px solid #b5caba;border-radius:9px;padding:12px;min-height:110px;resize:vertical;font:inherit}
 </style><link rel="stylesheet" href="teacher-v2.css"></head>
 <body><header><a href="index.html">← Office Class</a><div class="row"><a href="account.html">Мой аккаунт</a><button type="button" class="secondary" id="logout">Выйти</button></div></header>
 <main><div class="row"><img class="icon" src="assets/icons/check.svg" alt=""><div><h1>Кабинет преподавателя</h1><p id="identity">Проверка прав доступа…</p></div></div>
@@ -47,7 +48,14 @@ tr:hover td{background:#f9fbf9}
 <p>Логин: <code id="createdLogin"></code></p><p>Временный пароль: <code id="createdPassword"></code></p>
 <button type="button" class="secondary" id="copyCredentials">Скопировать данные</button>
 <p>Не публикуй пароль в общей беседе. После первого входа ученик должен изменить его.</p></div>
-<div id="createNotice" aria-live="polite"></div></section>
+<div id="createNotice" aria-live="polite"></div>
+<details class="bulk-accounts"><summary>Создать сразу целую группу учеников</summary>
+<p>По одному ученику на строку: <strong>логин; Имя или идентификатор; Группа</strong>. Можно создать до 40 аккаунтов за раз. Все пароли будут выданы автоматически.</p>
+<textarea id="bulkStudents" rows="6" placeholder="student.001; Ученик 1; Группа А&#10;student.002; Ученик 2; Группа А" aria-label="Список учеников"></textarea>
+<div class="row"><button id="createBulk" type="button">Создать аккаунты</button><button id="downloadCredentials" class="secondary hidden" type="button">↓ Скачать логины и временные пароли (CSV)</button></div>
+<div id="bulkNotice" aria-live="polite"></div>
+</details>
+</section>
 <section class="panel hidden" id="studentsPanel"><div class="row between"><h2>Аккаунты учеников</h2><button class="secondary" id="refreshStudents">Обновить</button></div>
 <div class="scroll"><table><thead><tr><th>Логин</th><th>Ученик</th><th>Группа</th><th>Статус</th><th>Действия</th></tr></thead><tbody id="students"></tbody></table></div>
 <div id="studentActionNotice" aria-live="polite"></div></section>
@@ -87,7 +95,7 @@ tr:hover td{background:#f9fbf9}
 <script>
 (function(){
 "use strict";
-var session=null,credentials=null,allWorks=[],teacherStats=[],pendingReview=null;
+var session=null,credentials=null,bulkCredentials=[],allWorks=[],teacherStats=[],pendingReview=null;
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function message(area,text,ok){document.getElementById(area).innerHTML='<div class="'+(ok?"ok":"notice")+'">'+esc(text)+'</div>'}
 async function request(path,method,payload){
@@ -181,6 +189,38 @@ try{var result=await request("api/students","POST",{username:document.getElement
 credentials=result;document.getElementById("createdLogin").textContent=result.username;document.getElementById("createdPassword").textContent=result.temporary_password;
 document.getElementById("temporary").classList.remove("hidden");message("createNotice","Аккаунт создан. Сохрани и передай временный пароль ученику.",true);this.reset();loadStudents()}
 catch(err){message("createNotice",err.message,false)}finally{btn.disabled=false}
+});
+document.getElementById("createBulk").addEventListener("click",async function(){
+ var raw=document.getElementById("bulkStudents").value.trim();
+ var lines=raw.split(/\r?\n/).map(function(x){return x.trim()}).filter(Boolean);
+ if(lines.length<1||lines.length>40){message("bulkNotice","Нужно от 1 до 40 учеников.",false);return}
+ var users=[];
+ for(var line of lines){
+  var fields=line.split(";").map(function(x){return x.trim()});
+  if(fields.length!==3||!fields[0]||!fields[1]){
+   message("bulkNotice","Неверный формат строки: "+line,false);return
+  }
+  users.push({username:fields[0],display_name:fields[1],group_name:fields[2]});
+ }
+ var button=this;button.disabled=true;
+ try{
+  var result=await request("api/students/bulk","POST",{students:users});
+  bulkCredentials=result.accounts||[];
+  document.getElementById("downloadCredentials").classList.remove("hidden");
+  document.getElementById("bulkStudents").value="";
+  message("bulkNotice","Успешно создано "+bulkCredentials.length+" аккаунтов. Скачай CSV с временными паролями и передай данные индивидуально.",true);
+  await loadStudents();await loadTeacherProgress();
+ }catch(err){message("bulkNotice",err.message,false)}
+ finally{button.disabled=false}
+});
+document.getElementById("downloadCredentials").addEventListener("click",function(){
+ if(!bulkCredentials.length)return;
+ var escapeCsv=function(x){return '"'+String(x||"").replaceAll('"','""')+'"';};
+ var content="\uFEFFЛогин;Ученик;Группа;Временный пароль\n"+
+  bulkCredentials.map(function(row){return [row.username,row.display_name,row.group_name,row.temporary_password].map(escapeCsv).join(";")}).join("\n");
+ var file=new Blob([content],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(file),a=document.createElement("a");
+ a.href=url;a.download="office-class-учётные-данные.csv";a.click();
+ setTimeout(function(){URL.revokeObjectURL(url)},2000);
 });
 document.getElementById("copyCredentials").addEventListener("click",async function(){
 if(!credentials)return;var text="Office Class\nЛогин: "+credentials.username+"\nВременный пароль: "+credentials.temporary_password;
