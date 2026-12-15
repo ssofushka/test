@@ -32,7 +32,7 @@ tr:hover td{background:#f9fbf9}
 .secret code{font-size:16px;word-break:break-all;background:white;padding:5px;border-radius:5px}
 .hidden{display:none!important}.icon{width:40px;height:40px}.example-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.example-link{display:flex;align-items:center;gap:12px;padding:12px;border:1px solid var(--line);border-radius:8px;color:#24583b;text-decoration:none;background:#f7faf8;font-size:13px;font-weight:650}.example-link span{flex:1}.example-link b{white-space:nowrap;color:#2c8152}.example-link:hover{border-color:#8aba9f}@media(max-width:720px){.example-grid{grid-template-columns:1fr}}
 @media(max-width:750px){.form-grid{grid-template-columns:1fr}.panel{padding:15px}}
-</style></head>
+</style><link rel="stylesheet" href="teacher-v2.css"></head>
 <body><header><a href="index.html">← Office Class</a><div class="row"><a href="account.html">Мой аккаунт</a><button type="button" class="secondary" id="logout">Выйти</button></div></header>
 <main><div class="row"><img class="icon" src="assets/icons/check.svg" alt=""><div><h1>Кабинет преподавателя</h1><p id="identity">Проверка прав доступа…</p></div></div>
 <div id="sessionError" role="status" aria-live="polite"></div>
@@ -51,15 +51,43 @@ tr:hover td{background:#f9fbf9}
 <section class="panel hidden" id="studentsPanel"><div class="row between"><h2>Аккаунты учеников</h2><button class="secondary" id="refreshStudents">Обновить</button></div>
 <div class="scroll"><table><thead><tr><th>Логин</th><th>Ученик</th><th>Группа</th><th>Статус</th><th>Действия</th></tr></thead><tbody id="students"></tbody></table></div>
 <div id="studentActionNotice" aria-live="polite"></div></section>
+<section class="panel hidden" id="progressPanel">
+<div class="row between"><div><h2>Прогресс учеников</h2><p>Данные по открытым темам, тренировочным заданиям и зачтённым практикумам.</p></div><button id="refreshTeacherProgress" class="secondary">Обновить</button></div>
+<div class="teacher-summary">
+ <div class="metric"><strong id="metricStudents">—</strong><span>Аккаунтов учащихся</span></div>
+ <div class="metric"><strong id="metricViewed">—</strong><span>Тем просмотрено</span></div>
+ <div class="metric"><strong id="metricTrained">—</strong><span>Тренажёров выполнено</span></div>
+ <div class="metric"><strong id="metricAccepted">—</strong><span>Работ зачтено</span></div>
+</div>
+<div class="teacher-filters">
+ <input id="studentSearch" type="search" aria-label="Поиск ученика" placeholder="Поиск по фамилии, логину или группе">
+ <select id="groupFilter" aria-label="Выбрать группу"><option value="">Все группы</option></select>
+</div>
+<div class="scroll"><table><thead><tr><th>Ученик</th><th>Группа</th><th>Просмотрено</th><th>Тренажёры</th><th>Зачтено</th><th>Подробнее</th></tr></thead><tbody id="studentProgressRows"></tbody></table></div>
+<div id="studentProgressDetails"></div><div id="progressNotice" aria-live="polite"></div>
+</section>
 <section class="panel hidden" id="examplesPanel"><h2>Образцы выполненных работ · только преподавателю</h2><p>Образцы не показываются на ученических страницах. Каждый файл доступен для скачивания только после проверки преподавательского аккаунта на сервере.</p><div class="example-grid"><a class="example-link" href="api/examples/01.ods" download><img src="assets/icons/practice.svg" width="27" height="27" alt=""> <span>Личный бюджет</span> <b>↓ ODS</b></a><a class="example-link" href="api/examples/02.ods" download><img src="assets/icons/practice.svg" width="27" height="27" alt=""> <span>Список класса</span> <b>↓ ODS</b></a><a class="example-link" href="api/examples/03.ods" download><img src="assets/icons/practice.svg" width="27" height="27" alt=""> <span>Оценка за работу</span> <b>↓ ODS</b></a><a class="example-link" href="api/examples/04.ods" download><img src="assets/icons/practice.svg" width="27" height="27" alt=""> <span>Расписание</span> <b>↓ ODS</b></a><a class="example-link" href="api/examples/05-v1.ods" download><img src="assets/icons/practice.svg" width="27" height="27" alt=""> <span>Журнал учителя — вариант 1</span> <b>↓ ODS</b></a><a class="example-link" href="api/examples/05-v2.ods" download><img src="assets/icons/practice.svg" width="27" height="27" alt=""> <span>Журнал учителя — вариант 2</span> <b>↓ ODS</b></a><a class="example-link" href="api/examples/06.ods" download><img src="assets/icons/practice.svg" width="27" height="27" alt=""> <span>Закупка</span> <b>↓ ODS</b></a><a class="example-link" href="api/examples/07.ods" download><img src="assets/icons/practice.svg" width="27" height="27" alt=""> <span>Буфет</span> <b>↓ ODS</b></a><a class="example-link" href="api/examples/08.ods" download><img src="assets/icons/practice.svg" width="27" height="27" alt=""> <span>Оценки</span> <b>↓ ODS</b></a><a class="example-link" href="api/examples/09.ods" download><img src="assets/icons/practice.svg" width="27" height="27" alt=""> <span>Накопления</span> <b>↓ ODS</b></a><a class="example-link" href="api/examples/10.ods" download><img src="assets/icons/practice.svg" width="27" height="27" alt=""> <span>Контрольная</span> <b>↓ ODS</b></a><a class="example-link" href="api/examples/11.ods" download><img src="assets/icons/practice.svg" width="27" height="27" alt=""> <span>Успеваемость</span> <b>↓ ODS</b></a><a class="example-link" href="api/examples/12.ods" download><img src="assets/icons/practice.svg" width="27" height="27" alt=""> <span>Мои результаты</span> <b>↓ ODS</b></a></div><div class="row" style="margin-top:17px"><a class="example-link" href="api/teacher/assessment-sheet" download><img src="assets/icons/check.svg" width="27" height="27" alt=""><span>Оценочный лист итогового проекта</span><b>↓ ODS</b></a></div><p>В теме 13 нет образца готовой работы.</p></section>
-<section class="panel hidden" id="submissionsPanel"><div class="row between"><h2>Отправленные работы</h2><button class="secondary" id="refreshSubmissions">Обновить</button></div>
-<p id="workCount"></p><div class="scroll"><table><thead><tr><th>Тема</th><th>Ученик</th><th>Группа</th><th>Файл</th><th>Дата и время (UTC)</th><th>Скачать</th></tr></thead><tbody id="works"></tbody></table></div>
+<section class="panel hidden" id="submissionsPanel"><div class="row between"><div><h2>Проверка практических работ</h2><p>«Зачесть» или «На доработку» с индивидуальным комментарием.</p></div><button class="secondary" id="refreshSubmissions">Обновить</button></div><div class="teacher-filters"><select id="workFilter" class="teacher-filter-select"><option value="submitted">Ожидают проверки</option><option value="revision">На доработке</option><option value="accepted">Зачтены</option><option value="all">Все работы</option></select><input id="workSearch" type="search" placeholder="Поиск по имени, группе или файлу" aria-label="Поиск работы"></div>
+<p id="workCount"></p><div class="scroll"><table><thead><tr><th>Тема</th><th>Ученик</th><th>Группа</th><th>Файл</th><th>Отправлено</th><th>Статус и комментарий</th><th>Действия</th></tr></thead><tbody id="works"></tbody></table></div>
 <div id="workNotice" aria-live="polite"></div></section>
+<dialog id="reviewDialog" class="teacher-dialog">
+<form id="reviewForm" class="dialog-content" method="dialog">
+ <h2>Проверка работы</h2>
+ <p id="reviewStudent"></p>
+ <label for="reviewStatus">Решение</label>
+ <select id="reviewStatus" required><option value="accepted">✓ Зачесть</option><option value="revision">↶ Отправить на доработку</option></select>
+ <label for="reviewComment">Комментарий ученику</label>
+ <textarea id="reviewComment" rows="5" maxlength="2000" placeholder="Что получилось хорошо? Что исправить в формулах, данных или оформлении?"></textarea>
+ <p class="review-detail">Для доработки комментарий обязателен. Ученик увидит его в личном кабинете.</p>
+ <div id="reviewNotice" class="notice" role="status" aria-live="polite"></div>
+ <div class="dialog-actions"><button type="button" class="secondary" id="cancelReview">Отмена</button><button type="submit" id="saveReview">Сохранить решение</button></div>
+</form>
+</dialog>
 </main>
 <script>
 (function(){
 "use strict";
-var session=null,credentials=null;
+var session=null,credentials=null,allWorks=[],teacherStats=[],pendingReview=null;
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function message(area,text,ok){document.getElementById(area).innerHTML='<div class="'+(ok?"ok":"notice")+'">'+esc(text)+'</div>'}
 async function request(path,method,payload){
@@ -72,8 +100,8 @@ try{var r=await fetch("api/auth/me",{credentials:"same-origin",cache:"no-store"}
 if(!r.ok){location.replace("login.html");return}
 session=await r.json();if(session.user.role!=="teacher"){location.replace("account.html");return}
 document.getElementById("identity").textContent=session.user.display_name+" · "+session.user.username;
-for(var id of ["createPanel","studentsPanel","examplesPanel","submissionsPanel"])document.getElementById(id).classList.remove("hidden");
-loadStudents();loadSubmissions();
+for(var id of ["createPanel","studentsPanel","progressPanel","examplesPanel","submissionsPanel"])document.getElementById(id).classList.remove("hidden");
+loadStudents();loadSubmissions();loadTeacherProgress();
 }catch(err){message("sessionError",err.message,false)}
 }
 async function loadStudents(){
@@ -81,10 +109,71 @@ try{var rows=await request("api/students");
 document.getElementById("students").innerHTML=rows.map(function(u){return '<tr><td>'+esc(u.username)+'</td><td>'+esc(u.display_name)+'</td><td>'+esc(u.group_name)+'</td><td>'+(u.active?"Активен":"Отключён")+(u.must_change_password?" · временный пароль":"")+'</td><td><div class="row"><button class="small secondary" data-reset="'+esc(u.id)+'">Новый пароль</button><button class="small secondary" data-toggle="'+esc(u.id)+'" data-active="'+String(!u.active)+'">'+(u.active?"Отключить":"Включить")+'</button></div></td></tr>'}).join("")||'<tr><td colspan="5">Ученические аккаунты ещё не созданы.</td></tr>';
 }catch(err){message("studentActionNotice",err.message,false)}
 }
+function reviewLabel(state){return {accepted:"Зачтено",revision:"На доработке",submitted:"На проверке"}[state]||"Не назначено"}
+function displayTime(raw){if(!raw)return "—";var date=new Date(raw);return isNaN(date.getTime())?raw:date.toLocaleString("ru-RU")}
+function renderSubmissions(){
+ var filter=document.getElementById("workFilter").value,search=document.getElementById("workSearch").value.trim().toLowerCase();
+ var rows=allWorks.filter(function(x){
+  if(filter!=="all"&&x.status!==filter)return false;
+  return !search||[x.student,x.group_name,x.filename,x.lesson].join(" ").toLowerCase().includes(search);
+ });
+ document.getElementById("workCount").textContent="Найдено "+rows.length+" из "+allWorks.length+" отправленных работ";
+ document.getElementById("works").innerHTML=rows.map(function(x){
+  var state=x.status||"submitted";
+  var comment=x.feedback?'<div class="teacher-feedback">'+esc(x.feedback)+'</div>':'';
+  var act=state==="submitted"?'<button class="small" data-review="'+esc(x.id)+'">Проверить</button>':'';
+  return '<tr><td>'+esc(x.lesson)+'</td><td>'+esc(x.student)+'</td><td>'+esc(x.group_name)+'</td>'+
+  '<td>'+esc(x.filename)+(x.revision_of?'<div class="review-detail">Исправленная версия</div>':'')+'</td>'+
+  '<td>'+esc(displayTime(x.created_at))+'</td><td><span class="status-label '+esc(state)+'">'+esc(reviewLabel(state))+'</span>'+comment+'</td>'+
+  '<td><div class="row"><button class="small secondary" data-file="'+esc(x.id)+'" data-name="'+esc(x.filename)+'">↓ Файл</button>'+act+'</div></td></tr>';
+ }).join("")||'<tr><td colspan="7">Работ с выбранным статусом пока нет.</td></tr>';
+}
 async function loadSubmissions(){
-try{var rows=await request("api/submissions");document.getElementById("workCount").textContent="Получено работ: "+rows.length;
-document.getElementById("works").innerHTML=rows.map(function(r){return '<tr><td>'+esc(r.lesson)+'</td><td>'+esc(r.student)+'</td><td>'+esc(r.group_name)+'</td><td>'+esc(r.filename)+'</td><td>'+esc(r.created_at)+'</td><td><button class="small secondary" data-file="'+esc(r.id)+'" data-name="'+esc(r.filename)+'">Скачать</button></td></tr>'}).join("")||'<tr><td colspan="6">Пока нет отправленных работ.</td></tr>';
-}catch(err){message("workNotice",err.message,false)}
+ try{allWorks=await request("api/submissions");renderSubmissions()}
+ catch(err){message("workNotice",err.message,false)}
+}
+function renderTeacherProgress(){
+ var search=document.getElementById("studentSearch").value.trim().toLowerCase();
+ var group=document.getElementById("groupFilter").value;
+ var rows=teacherStats.filter(function(x){
+  return (!group||x.group_name===group)&&(!search||[x.display_name,x.username,x.group_name].join(" ").toLowerCase().includes(search))
+ });
+ var sum=function(key){return teacherStats.reduce(function(a,b){return a+(Number(b[key])||0)},0)};
+ document.getElementById("metricStudents").textContent=teacherStats.length;
+ document.getElementById("metricViewed").textContent=sum("viewed");
+ document.getElementById("metricTrained").textContent=sum("trained");
+ document.getElementById("metricAccepted").textContent=sum("accepted");
+ document.getElementById("studentProgressRows").innerHTML=rows.map(function(u){
+  return '<tr><td><strong>'+esc(u.display_name)+'</strong><div class="review-detail">'+esc(u.username)+'</div></td>'+
+   '<td>'+esc(u.group_name||"—")+'</td><td>'+u.viewed+' / 13</td><td>'+u.trained+' / 13</td>'+
+   '<td><div class="progress-text"><strong>'+u.accepted+' / 13</strong></div><div class="progress-line"><span style="width:'+Math.round(u.accepted/13*100)+'%"></span></div></td>'+
+   '<td><button class="small secondary" data-student-progress="'+esc(u.id)+'">Посмотреть</button></td></tr>';
+ }).join("")||'<tr><td colspan="6">Учеников не найдено.</td></tr>';
+}
+async function loadTeacherProgress(){
+ try{
+  var result=await request("api/teacher/progress");teacherStats=result.students||[];
+  var options=[...new Set(teacherStats.map(function(x){return x.group_name}).filter(Boolean))].sort();
+  var selector=document.getElementById("groupFilter"),current=selector.value;
+  selector.innerHTML='<option value="">Все группы</option>'+options.map(function(x){return '<option value="'+esc(x)+'">'+esc(x)+'</option>'}).join("");
+  if(options.indexOf(current)!==-1)selector.value=current;
+  renderTeacherProgress();
+ }catch(err){message("progressNotice",err.message,false)}
+}
+async function showStudentProgress(id){
+ try{
+  var data=await request("api/progress?user_id="+encodeURIComponent(id));
+  var u=data.student;
+  document.getElementById("studentProgressDetails").innerHTML='<div class="student-progress-box"><div class="row between"><h3>'+
+   esc(u.display_name)+" · "+esc(u.group_name)+'</h3><button class="small secondary" data-close-progress="true">Закрыть</button></div>'+
+   '<div class="student-detail-grid">'+data.lessons.map(function(x){
+    var state=x.submission_status||"Не сдана",comment=x.submission_feedback?
+     '<span class="review-ready">Замечание: '+esc(x.submission_feedback)+'</span>':'';
+    return '<div class="student-detail"><b>Тема '+x.lesson+'</b><span>Материал: '+(x.visited?"открыт":"не посещён")+'</span>'+
+     '<span>Тренажёр: '+(x.best_percent!==null?x.best_percent+"%":"не пройден")+'</span>'+
+     '<span>Практика: '+esc(reviewLabel(state==="Не сдана"?"":state))+'</span>'+comment+'</div>'
+   }).join("")+'</div></div>';
+ }catch(err){message("progressNotice",err.message,false)}
 }
 document.getElementById("newStudent").addEventListener("submit",async function(e){
 e.preventDefault();var btn=this.querySelector('button[type="submit"]');btn.disabled=true;document.getElementById("temporary").classList.add("hidden");
@@ -115,12 +204,44 @@ await loadStudents();
 }catch(err){message("studentActionNotice",err.message,false)}finally{b.disabled=false}
 });
 document.getElementById("works").addEventListener("click",async function(e){
+var review=e.target.closest("[data-review]");
+if(review){pendingReview=allWorks.find(function(x){return x.id===review.dataset.review});if(!pendingReview)return;
+document.getElementById("reviewStudent").textContent=pendingReview.student+" · тема "+pendingReview.lesson+" · "+pendingReview.filename;
+document.getElementById("reviewStatus").value="accepted";document.getElementById("reviewComment").value="";
+document.getElementById("reviewNotice").textContent="";document.getElementById("reviewDialog").showModal();return}
 var button=e.target.closest("[data-file]");if(!button)return;button.disabled=true;
 try{var response=await fetch("api/submissions/"+button.dataset.file+"/file",{credentials:"same-origin",cache:"no-store"});
 if(!response.ok){var body=await response.json();throw Error(body.error||"Не удалось скачать")}
 var bytes=await response.blob(),url=URL.createObjectURL(bytes),link=document.createElement("a");
 link.href=url;link.download=button.dataset.name||"work.ods";link.click();setTimeout(function(){URL.revokeObjectURL(url)},1000)
 }catch(err){message("workNotice",err.message,false)}finally{button.disabled=false}
+});
+document.getElementById("workFilter").addEventListener("change",renderSubmissions);
+document.getElementById("workSearch").addEventListener("input",renderSubmissions);
+document.getElementById("studentSearch").addEventListener("input",renderTeacherProgress);
+document.getElementById("groupFilter").addEventListener("change",renderTeacherProgress);
+document.getElementById("refreshTeacherProgress").addEventListener("click",loadTeacherProgress);
+document.getElementById("studentProgressRows").addEventListener("click",function(e){
+ var b=e.target.closest("[data-student-progress]");if(b)showStudentProgress(b.dataset.studentProgress);
+});
+document.getElementById("studentProgressDetails").addEventListener("click",function(e){
+ if(e.target.closest("[data-close-progress]"))document.getElementById("studentProgressDetails").innerHTML="";
+});
+document.getElementById("cancelReview").addEventListener("click",function(){document.getElementById("reviewDialog").close()});
+document.getElementById("reviewStatus").addEventListener("change",function(){
+ document.getElementById("reviewComment").required=this.value==="revision";
+});
+document.getElementById("reviewForm").addEventListener("submit",async function(e){
+ e.preventDefault();if(!pendingReview)return;
+ var state=document.getElementById("reviewStatus").value,feedback=document.getElementById("reviewComment").value.trim();
+ if(state==="revision"&&feedback.length<3){message("reviewNotice","Напиши, что именно нужно исправить.",false);return}
+ var b=document.getElementById("saveReview");b.disabled=true;
+ try{
+  await request("api/submissions/"+pendingReview.id+"/review","POST",{status:state,feedback:feedback});
+  document.getElementById("reviewDialog").close();pendingReview=null;
+  message("workNotice",state==="accepted"?"Работа зачтена, результат сохранён.":"Работа отправлена на доработку. Ученик увидит комментарий.",true);
+  await loadSubmissions();await loadTeacherProgress();
+ }catch(err){message("reviewNotice",err.message,false)}finally{b.disabled=false}
 });
 document.getElementById("refreshStudents").addEventListener("click",loadStudents);
 document.getElementById("refreshSubmissions").addEventListener("click",loadSubmissions);
