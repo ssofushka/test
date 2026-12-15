@@ -31,6 +31,7 @@ class ExerciseBankTests(unittest.TestCase):
                     self.assertNotEqual(
                         [piece["id"] for piece in task["pieces"]],
                         list(range(len(task["pieces"])))
+                    )
             answers={task["id"]:solution(task) for task in tasks}
             outcome=grade(lesson,answers)
             self.assertEqual(outcome["score"],len(tasks),f"Lesson {lesson}")
