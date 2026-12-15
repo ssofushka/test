@@ -1,99 +1,45 @@
 <!DOCTYPE html>
 <html lang="ru"><head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Личный кабинет · Office Class</title>
-<style>
-:root{--dark:#102f20;--forest:#165e3d;--line:#dce7df}*{box-sizing:border-box}
-body{margin:0;background:#f6f9f7;color:#173b28;font:15px/1.5 system-ui,-apple-system,Segoe UI,Arial,sans-serif}
-header{background:var(--dark);padding:16px max(16px,5vw);color:white;display:flex;align-items:center;justify-content:space-between;gap:12px}
-a{color:#1f6b42}header a{color:white;text-decoration:none;font-weight:800}
-button{border:0;border-radius:8px;background:var(--forest);color:white;padding:11px 15px;cursor:pointer;font:inherit;font-weight:750}
-button.secondary{color:var(--forest);background:#e8f3ec}
-button:disabled{opacity:.55}
-main{max-width:980px;margin:25px auto;padding:0 15px 70px}
-h1{font:700 clamp(28px,4vw,36px)/1.16 Georgia,serif;margin:3px 0}
-h2{font-size:19px;margin:0 0 12px}
-p{color:#60796b;font-size:13px}
-.panel{padding:21px;border-radius:13px;background:#fff;border:1px solid var(--line);margin:18px 0}
-.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-label{display:block;font-weight:700;font-size:13px;margin:13px 0 6px}
-input{display:block;max-width:430px;width:100%;padding:11px;border:1px solid #aebfb4;border-radius:8px;font:inherit}
-table{width:100%;border-collapse:collapse;min-width:540px;font-size:13px}
-th,td{text-align:left;padding:11px 10px;border-bottom:1px solid #e6eee8}
-th{background:#edf5ee}.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
-.warning{padding:12px;border-radius:8px;background:#fff3e1;color:#755225;margin-top:12px}
-.success{padding:12px;border-radius:8px;background:#e7f4e9;color:#155d39;margin-top:12px}
-.hidden{display:none!important}.icon{width:40px;height:40px}
-</style></head>
-<body><header><a href="index.html">← Office Class</a><button type="button" class="secondary" id="logout">Выйти</button></header>
-<main><div class="row"><img class="icon" src="assets/icons/home.svg" alt=""><div><h1>Личный кабинет</h1><p id="identity">Загрузка профиля…</p></div></div>
-<div id="sessionError"></div>
-<section class="panel hidden" id="passwordPanel">
-<h2>Сменить пароль</h2>
-<p id="passwordNote">Для безопасности используй личный пароль длиной не менее 10 символов.</p>
-<form id="passwordForm">
-<label for="currentPassword">Текущий пароль</label><input id="currentPassword" type="password" autocomplete="current-password" required>
-<label for="newPassword">Новый пароль</label><input id="newPassword" type="password" autocomplete="new-password" minlength="10" required>
-<label for="confirmPassword">Повтори новый пароль</label><input id="confirmPassword" type="password" autocomplete="new-password" minlength="10" required>
-<div class="row" style="margin-top:16px"><button type="submit">Сохранить новый пароль</button></div>
-</form>
-<div id="passwordNotice" aria-live="polite"></div>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мой прогресс · Office Class</title>
+<link rel="stylesheet" href="account-v2.css">
+<script defer src="data.js"></script><script defer src="account-v2.js"></script>
+</head>
+<body>
+<header class="dash-top"><a class="brand-link" href="index.html">▦ OFFICE CLASS</a><nav><a href="index.html">Все уроки</a><a href="account.html" aria-current="page">Мой кабинет</a><button type="button" class="light-btn" id="logout">Выйти</button></nav></header>
+<main class="dash-wrap">
+<div id="sessionError" class="notice warning" role="alert" hidden></div>
+<section class="dash-hero">
+ <img src="assets/icons/home.svg" alt="" class="hero-icon">
+ <div><p class="eyebrow">ЛИЧНЫЙ КАБИНЕТ УЧЕНИКА</p><h1>Мой учебный маршрут</h1><p id="identity">Загружаем профиль…</p></div>
+ <a href="index.html" class="button">Продолжить обучение →</a>
 </section>
-<section class="panel hidden" id="worksPanel">
-<div class="row" style="justify-content:space-between"><h2>Мои отправленные работы</h2><button id="refresh" class="secondary">Обновить</button></div>
-<div class="scroll"><table><thead><tr><th>Тема</th><th>Файл</th><th>Отправлено (UTC)</th><th>Скачать</th></tr></thead><tbody id="works"></tbody></table></div>
-<div id="worksNotice" aria-live="polite"></div>
+<section class="stats" id="stats">
+ <div class="stat"><strong id="statVisited">—</strong><span>Изучено тем</span></div>
+ <div class="stat"><strong id="statTrained">—</strong><span>Пройдено тренажёров</span></div>
+ <div class="stat"><strong id="statAccepted">—</strong><span>Работ зачтено</span></div>
+ <div class="stat"><strong id="statRevision">—</strong><span>На доработке</span></div>
 </section>
-<div id="teacherLink" class="hidden"><a href="teacher.html">Перейти к управлению учениками и проверке работ →</a></div>
-</main>
-<script>
-(function(){
-"use strict";
-var session=null;
-function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function notice(id,message,ok){document.getElementById(id).innerHTML='<div class="'+(ok?"success":"warning")+'">'+esc(message)+'</div>'}
-async function request(path,method,data){
-var args={credentials:"same-origin",cache:"no-store",method:method||"GET"};
-if(method&&method!=="GET"){args.headers={"Content-Type":"application/json","X-CSRF-Token":session.csrf_token};args.body=JSON.stringify(data||{})}
-var r=await fetch(path,args),body=await r.json();if(!r.ok)throw Error(body.error||"Ошибка сервера");return body}
-async function init(){
-try{
-var r=await fetch("api/auth/me",{credentials:"same-origin",cache:"no-store"});
-if(!r.ok){location.replace("login.html");return}
-session=await r.json();var u=session.user;
-document.getElementById("identity").textContent=u.display_name+" · "+u.username+(u.group_name?" · "+u.group_name:"");
-document.getElementById("passwordPanel").classList.remove("hidden");
-if(u.must_change_password)notice("passwordNotice","Используется временный пароль. Сначала установи собственный, чтобы отправлять работы.",false);
-if(u.role==="teacher"){document.getElementById("teacherLink").classList.remove("hidden");return}
-document.getElementById("worksPanel").classList.remove("hidden");loadWorks();
-}catch(error){notice("sessionError",error.message,false)}
-}
-async function loadWorks(){
-try{var rows=await request("api/submissions");document.getElementById("works").innerHTML=rows.map(function(r){
-return '<tr><td>'+esc(r.lesson)+'</td><td>'+esc(r.filename)+'</td><td>'+esc(r.created_at)+'</td><td><button class="secondary" data-work="'+esc(r.id)+'" data-name="'+esc(r.filename)+'">Скачать</button></td></tr>'
-}).join("")||'<tr><td colspan="4">Пока нет отправленных работ. Перейди в «Практику» нужной темы.</td></tr>';
-}catch(error){notice("worksNotice",error.message,false)}
-}
-document.getElementById("refresh").addEventListener("click",loadWorks);
-document.getElementById("passwordForm").addEventListener("submit",async function(event){
-event.preventDefault();var current=document.getElementById("currentPassword").value,next=document.getElementById("newPassword").value,again=document.getElementById("confirmPassword").value;
-if(next!==again){notice("passwordNotice","Новые пароли не совпадают.",false);return}
-try{await request("api/auth/change-password","POST",{current_password:current,new_password:next});this.reset();session.user.must_change_password=false;notice("passwordNotice","Новый пароль установлен. Теперь можно отправлять работы.",true)}
-catch(error){notice("passwordNotice",error.message,false)}
-});
-document.getElementById("logout").addEventListener("click",async function(){
-try{if(session)await request("api/auth/logout","POST",{})}catch(e){}
-location.replace("login.html");
-});
-document.getElementById("works").addEventListener("click",async function(event){
-var button=event.target.closest("[data-work]");if(!button)return;button.disabled=true;
-try{
-var r=await fetch("api/submissions/"+button.dataset.work+"/file",{credentials:"same-origin",cache:"no-store"});
-if(!r.ok){var body=await r.json();throw Error(body.error||"Не удалось скачать")}
-var bytes=await r.blob(),url=URL.createObjectURL(bytes),a=document.createElement("a");
-a.href=url;a.download=button.dataset.name||"work.ods";a.click();setTimeout(function(){URL.revokeObjectURL(url)},1000)
-}catch(error){notice("worksNotice",error.message,false)}finally{button.disabled=false}
-});
-init();
-})();
-</script></body></html>
+<section class="panel">
+ <div class="heading-row"><div><h2>Прогресс по темам</h2><p>Состояние сохраняется на сервере и остаётся после выхода из аккаунта.</p></div><button id="refreshProgress" class="secondary">Обновить</button></div>
+ <div class="course-progress"><div class="course-progress-bar"><span id="overallBar" style="width:0"></span></div><div id="overallText">0 из 13 зачтённых работ</div></div>
+ <div id="lessonsGrid" class="lesson-progress-grid"><p>Загружаем прогресс…</p></div>
+</section>
+<section class="panel">
+ <div class="heading-row"><div><h2>Сданные работы и замечания преподавателя</h2><p>Комментарии к доработке доступны здесь; после исправления отправь новый файл из нужной темы.</p></div><button id="refreshWorks" class="secondary">Обновить</button></div>
+ <div id="worksList" class="works-list"><p>Загружаем работы…</p></div>
+ <div id="worksMessage" class="notice" role="status" hidden></div>
+</section>
+<section class="panel account-security">
+ <h2>Безопасность аккаунта</h2><p id="passwordNote">Пароль должен содержать не менее десяти символов.</p>
+ <form id="passwordForm">
+  <div class="form-grid">
+   <label>Текущий пароль<input id="currentPassword" type="password" autocomplete="current-password" required></label>
+   <label>Новый пароль<input id="newPassword" type="password" autocomplete="new-password" minlength="10" required></label>
+   <label>Повтори пароль<input id="confirmPassword" type="password" autocomplete="new-password" minlength="10" required></label>
+  </div>
+  <button type="submit" class="button primary">Изменить пароль</button>
+ </form>
+ <div id="passwordNotice" class="notice" role="status" hidden></div>
+</section>
+</main></body></html>
