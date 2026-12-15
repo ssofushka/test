@@ -632,6 +632,81 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.respond(200, {"ok": True})
             except (ValueError, json.JSONDecodeError) as err:
                 return self.respond(400, {"error": str(err)})
+        if path == "/api/progress/visit":
+            if actor["role"] != "student":
+                return self.respond(403, {"error": "Отмечать уроки могут только ученики."})
+            try:
+                payload = self.json_body()
+                lesson = payload.get("lesson")
+                if type(lesson) is not int or lesson not in range(1,14):
+                    raise ValueError("Номер темы должен быть от 1 до 13.")
+                with self.db_connect() as db:
+                    db.execute(
+                        "INSERT INTO lesson_visits(user_id,lesson,last_viewed) VALUES(?,?,?) "
+                        "ON CONFLICT(user_id,lesson) DO UPDATE SET last_viewed=excluded.last_viewed",
+                        (actor["id"], lesson, now_utc())
+                    )
+                    db.commit()
+                return self.respond(200, {"ok": True,"lesson": lesson})
+            except (ValueError,TypeError,json.JSONDecodeError) as err:
+                return self.respond(400, {"error": str(err)})
+        challenge = re.fullmatch(r"/api/exercises/(1[0-3]|[1-9])/submit", path)
+        if challenge:
+            if actor["role"] != "student":
+                return self.respond(403, {"error": "Прогресс сохраняется в аккаунте ученика."})
+            if actor["must_change_password"]:
+                return self.respond(403, {"error": "Сначала измени временный пароль."})
+            if not self.rate_limit("exercises:"+actor["id"], limit=35): return
+            try:
+                lesson = int(challenge.group(1))
+                answers = self.json_body().get("answers")
+                result = grade(lesson, answers)
+                with self.db_connect() as db:
+                    db.execute(
+                        "INSERT INTO exercise_attempts VALUES(?,?,?,?,?,?,?,?)",
+                        (str(uuid.uuid4()), actor["id"], lesson, result["score"],
+                         result["total"], result["percent"],
+                         json.dumps(answers,ensure_ascii=False), now_utc())
+                    )
+                    db.commit()
+                return self.respond(200, {**result, "saved": True,
+                                           "lesson": lesson})
+            except (ValueError,TypeError,json.JSONDecodeError) as err:
+                return self.respond(400, {"error": str(err)})
+        review = re.fullmatch(r"/api/submissions/([a-f0-9-]{36})/review",path)
+        if review:
+            if actor["role"] != "teacher":
+                return self.respond(403, {"error": "Только преподаватель проверяет работы."})
+            try:
+                payload = self.json_body()
+                state = payload.get("status")
+                comment = clean(payload.get("feedback",""),2000)
+                if state not in ("revision","accepted"):
+                    raise ValueError("Выбери «Зачтено» или «На доработку».")
+                if state == "revision" and len(comment) < 3:
+                    raise ValueError("Для доработки укажи замечания ученику.")
+                with self.db_connect() as db:
+                    row = db.execute(
+                        "SELECT id,status FROM submissions WHERE id=?",
+                        (review.group(1),)
+                    ).fetchone()
+                    if not row:
+                        return self.respond(404, {"error": "Работа не найдена."})
+                    if row["status"] != "submitted":
+                        return self.respond(409, {
+                            "error":"Эта попытка уже проверена. Открой новую отправку."
+                        })
+                    db.execute(
+                        "UPDATE submissions SET status=?,feedback=?,reviewed_at=?,reviewed_by=? WHERE id=?",
+                        (state,comment,now_utc(),actor["id"],review.group(1))
+                    )
+                    db.commit()
+                return self.respond(200, {
+                    "ok":True,"id":review.group(1),"status":state,
+                    "feedback":comment
+                })
+            except (ValueError,TypeError,json.JSONDecodeError) as err:
+                return self.respond(400, {"error":str(err)})
         if path == "/api/submissions":
             if actor["role"] != "student":
                 return self.respond(403, {"error": "Сдача работ доступна ученикам."})
@@ -644,6 +719,19 @@ class Handler(SimpleHTTPRequestHandler):
                 if lesson not in range(1, 14):
                     raise ValueError("Неизвестная тема.")
                 check_upload(filename, content)
+                with self.db_connect() as db:
+                    previous = db.execute(
+                        "SELECT id,status FROM submissions WHERE user_id=? AND lesson=? "
+                        "ORDER BY created_at DESC,rowid DESC LIMIT 1",
+                        (actor["id"],lesson)
+                    ).fetchone()
+                if previous and previous["status"] == "accepted":
+                    return self.respond(409, {"error": "Работа уже зачтена преподавателем."})
+                if previous and previous["status"] == "submitted":
+                    return self.respond(409, {
+                        "error": "Предыдущая работа ещё проверяется. Дождись решения преподавателя."
+                    })
+                revision_of = previous["id"] if previous and previous["status"] == "revision" else None
                 sid = str(uuid.uuid4())
                 stored = sid + Path(filename).suffix.lower()
                 with (UPLOADS / stored).open("xb") as file:
@@ -652,15 +740,20 @@ class Handler(SimpleHTTPRequestHandler):
                     with self.db_connect() as db:
                         db.execute(
                             "INSERT INTO submissions(id,lesson,student,group_name,"
-                            "filename,stored,size,created_at,user_id) VALUES(?,?,?,?,?,?,?,?,?)",
+                            "filename,stored,size,created_at,user_id,status,feedback,revision_of) "
+                            "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
                             (sid, lesson, actor["display_name"], actor["group_name"],
-                             filename, stored, len(content), now_utc(), actor["id"])
+                             filename, stored, len(content), now_utc(), actor["id"],
+                             "submitted", "", revision_of)
                         )
                         db.commit()
                 except Exception:
                     (UPLOADS / stored).unlink(missing_ok=True)
                     raise
-                return self.respond(201, {"id": sid, "filename": filename, "ok": True})
+                return self.respond(201, {
+                    "id": sid, "filename": filename, "status": "submitted",
+                    "revision_of": revision_of, "ok": True
+                })
             except (ValueError, TypeError) as err:
                 return self.respond(400, {"error": str(err)})
             except Exception:
