@@ -1,0 +1,31 @@
+name: Visual check of course website
+on:
+  workflow_dispatch:
+  push:
+    branches: [office-class-website]
+    paths: [.github/workflows/ui-visual-check.yml]
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Launch course content server
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/office-class-static.log 2>&1 &
+          sleep 2
+      - name: Capture first lesson at laptop and mobile viewport
+        run: |
+          BROWSER="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          echo "Browser: $BROWSER"
+          mkdir -p ui-shots
+          "$BROWSER" --headless=new --no-sandbox --disable-dev-shm-usage \
+            --hide-scrollbars --window-size=1365,768 --screenshot=ui-shots/lesson-desktop.png \
+            --virtual-time-budget=5000 'http://127.0.0.1:8765/#lesson=1&tab=slides'
+          "$BROWSER" --headless=new --no-sandbox --disable-dev-shm-usage \
+            --hide-scrollbars --window-size=390,850 --screenshot=ui-shots/lesson-mobile.png \
+            --virtual-time-budget=5000 'http://127.0.0.1:8765/#lesson=1&tab=slides'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: office-class-ui-shots
+          path: ui-shots/*.png
+          retention-days: 7
