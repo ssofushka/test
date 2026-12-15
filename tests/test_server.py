@@ -232,6 +232,136 @@ class AccountTests(unittest.TestCase):
         finally:
             server.DEMO_MODE = original
 
+    def test_interactive_missions_are_server_graded_and_saved_per_student(self):
+        import course_exercises
+        teacher_cookie, teacher_csrf, teacher = self.teacher()
+        name, initial = self.make_student(teacher_cookie, teacher_csrf)
+        student_cookie, csrf, student = self.signin(name, initial)
+        # No answer keys are sent to students before completing an exercise.
+        status, content, _ = self.req("GET", "/api/exercises/7")
+        self.assertEqual(status, 200)
+        missions = json.loads(content)["missions"]
+        self.assertGreaterEqual(len(missions), 3)
+        self.assertTrue(all("solution" not in m for m in missions))
+        code, result, _ = self.json_call(
+            "POST", "/api/exercises/7/submit",
+            {"answers": {}}, student_cookie, csrf
+        )
+        self.assertEqual(code, 403, result) # temporary password
+        code, result, _ = self.json_call(
+            "POST", "/api/auth/change-password",
+            {"current_password": initial,"new_password":"NewPasswordForInteractive2026"},
+            student_cookie, csrf
+        )
+        self.assertEqual(code, 200, result)
+        code, result, _ = self.json_call("POST", "/api/progress/visit",
+                                        {"lesson":7},student_cookie,csrf)
+        self.assertEqual(code, 200, result)
+        answers = {t["id"]: course_exercises.solution(t)
+                   for t in course_exercises.task_set(7)}
+        code, result, _ = self.json_call(
+            "POST", "/api/exercises/7/submit",
+            {"answers": answers}, student_cookie, csrf
+        )
+        self.assertEqual(code, 200, result)
+        graded=json.loads(result)
+        self.assertEqual(graded["score"],graded["total"])
+        self.assertEqual(graded["percent"],100)
+        self.assertTrue(graded["saved"])
+        # Second, imperfect attempt: best score persists, last score changes.
+        answers["number"] = -111
+        code,result,_=self.json_call(
+            "POST","/api/exercises/7/submit",{"answers":answers},
+            student_cookie,csrf
+        )
+        self.assertEqual(code,200,result)
+        self.assertLess(json.loads(result)["percent"],100)
+        status,result,_=self.json_call("GET","/api/progress",cookie=student_cookie)
+        self.assertEqual(status,200,result)
+        lesson=json.loads(result)["lessons"][6]
+        self.assertTrue(lesson["visited"])
+        self.assertEqual(lesson["attempts"],2)
+        self.assertEqual(lesson["best_percent"],100)
+        self.assertLess(lesson["last_percent"],100)
+        self.assertGreaterEqual(json.loads(result)["summary"]["trained"],1)
+        status,_,_=self.json_call("GET","/api/progress?user_id="+student["id"],cookie=teacher_cookie)
+        self.assertEqual(status,200)
+        status,_,_=self.json_call("GET","/api/teacher/progress",cookie=student_cookie)
+        self.assertEqual(status,403)
+        status,overview,_=self.json_call("GET","/api/teacher/progress",cookie=teacher_cookie)
+        self.assertEqual(status,200,overview)
+        self.assertTrue(any(x["username"]==name for x in json.loads(overview)["students"]))
+
+    def test_revision_feedback_new_upload_and_acceptance_survive_relogin(self):
+        tc,tcsrf,_=self.teacher()
+        username,temporary=self.make_student(tc,tcsrf)
+        cookie,csrf,_=self.signin(username,temporary)
+        code,_,_=self.json_call("POST","/api/auth/change-password",{
+            "current_password":temporary,"new_password":"SchoolRevisionPassword2026"
+        },cookie,csrf)
+        self.assertEqual(code,200)
+        content=sample_ods()
+        body,ctype=multipart({"lesson_id":"3"},"first.ods",content)
+        headers={"Content-Type":ctype,"Content-Length":str(len(body)),
+                 "Cookie":cookie,"X-CSRF-Token":csrf}
+        status,response,_=self.req("POST","/api/submissions",body,headers)
+        self.assertEqual(status,201,response)
+        first=json.loads(response)["id"]
+        # Submitting a second version while pending must not replace the first.
+        status,_,_=self.req("POST","/api/submissions",body,headers)
+        self.assertEqual(status,409)
+        # Student cannot make grading decisions.
+        status,_,_=self.json_call("POST",f"/api/submissions/{first}/review",
+                                  {"status":"accepted"},cookie,csrf)
+        self.assertEqual(status,403)
+        # Teacher must give a meaningful comment when requesting changes.
+        status,_,_=self.json_call("POST",f"/api/submissions/{first}/review",
+                                  {"status":"revision","feedback":""},tc,tcsrf)
+        self.assertEqual(status,400)
+        feedback="Проверь ссылки в формулах и пересчитай среднее по каждому ученику."
+        status,response,_=self.json_call("POST",f"/api/submissions/{first}/review",
+                                          {"status":"revision","feedback":feedback},tc,tcsrf)
+        self.assertEqual(status,200,response)
+        # The feedback is persisted and visible under the student's own account.
+        status,response,_=self.json_call("GET","/api/progress",cookie=cookie)
+        self.assertEqual(status,200,response)
+        p=json.loads(response)["lessons"][2]
+        self.assertEqual(p["submission_status"],"revision")
+        self.assertEqual(p["submission_feedback"],feedback)
+        status,response,_=self.json_call("GET","/api/submissions",cookie=cookie)
+        self.assertEqual(status,200,response)
+        self.assertEqual(json.loads(response)[0]["feedback"],feedback)
+        second_body,second_type=multipart({"lesson_id":"3"},"fixed.ods",content)
+        updated_headers={"Content-Type":second_type,"Content-Length":str(len(second_body)),
+                          "Cookie":cookie,"X-CSRF-Token":csrf}
+        status,response,_=self.req("POST","/api/submissions",second_body,updated_headers)
+        self.assertEqual(status,201,response)
+        second=json.loads(response)
+        self.assertEqual(second["revision_of"],first)
+        status,response,_=self.json_call("POST",f"/api/submissions/{second['id']}/review",
+                {"status":"accepted","feedback":"Все формулы верные, зачёт."},tc,tcsrf)
+        self.assertEqual(status,200,response)
+        status,_,_=self.req("POST","/api/submissions",body,headers)
+        self.assertEqual(status,409) # accepted work must not be overwritten
+        status,response,_=self.json_call("GET","/api/progress",cookie=cookie)
+        self.assertEqual(status,200,response)
+        latest=json.loads(response)["lessons"][2]
+        self.assertEqual(latest["submission_status"],"accepted")
+        self.assertEqual(latest["submission_count"],2)
+        # Existing old attempt still has feedback, latest accepted is distinct.
+        status,response,_=self.json_call("GET","/api/submissions",cookie=cookie)
+        entries=json.loads(response)
+        self.assertEqual(len([x for x in entries if x["lesson"]==3]),2)
+        self.assertTrue(any(x["status"]=="revision" for x in entries))
+        self.assertTrue(any(x["status"]=="accepted" for x in entries))
+        # Cookie sign-out and sign-in do not erase database progress.
+        code,_,_=self.json_call("POST","/api/auth/logout",{},cookie,csrf)
+        self.assertEqual(code,200)
+        new_cookie,new_csrf,_=self.signin(username,"SchoolRevisionPassword2026")
+        status,response,_=self.json_call("GET","/api/progress",cookie=new_cookie)
+        self.assertEqual(status,200,response)
+        self.assertEqual(json.loads(response)["lessons"][2]["submission_status"],"accepted")
+
     def test_no_open_self_registration_or_code_download(self):
         code,_,_=self.json_call("POST","/api/auth/register",{"username":"bad"})
         self.assertEqual(code,401)  # Unknown private POST requires authentication.
