@@ -30,6 +30,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, urlsplit, unquote
 
+from course_exercises import public_tasks, grade, task_set
+
 ROOT = Path(__file__).resolve().parent
 DEMO_MODE = os.environ.get("OFFICE_DEMO_MODE", "0") == "1"
 DEMO_LOGIN = "teacher-demo"
@@ -47,7 +49,7 @@ SECURE_COOKIES = os.environ.get("OFFICE_SECURE_COOKIES", "0") == "1"
 ADMIN_USERNAME = os.environ.get("OFFICE_ADMIN_USERNAME", DEMO_LOGIN if DEMO_MODE else "").strip()
 ADMIN_PASSWORD = os.environ.get("OFFICE_ADMIN_PASSWORD", DEMO_PASSWORD if DEMO_MODE else "")
 INTERNAL_PREFIXES = ("/.git/", "/.github/", "/scripts/", "/tests/", "/private/")
-INTERNAL_FILES = {"/server.py", "/.env", "/assets/lab-original.zip"}
+INTERNAL_FILES = {"/server.py", "/course_exercises.py", "/.env", "/assets/lab-original.zip"}
 
 def now_utc():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -107,8 +109,29 @@ def init_storage():
             created_at TEXT NOT NULL, user_id TEXT
         )""")
         columns = {row[1] for row in db.execute("PRAGMA table_info(submissions)")}
-        if "user_id" not in columns:
-            db.execute("ALTER TABLE submissions ADD COLUMN user_id TEXT")
+        migrations = {
+            "user_id": "TEXT",
+            "status": "TEXT NOT NULL DEFAULT 'submitted'",
+            "feedback": "TEXT NOT NULL DEFAULT ''",
+            "reviewed_at": "TEXT",
+            "reviewed_by": "TEXT",
+            "revision_of": "TEXT",
+        }
+        for col, definition in migrations.items():
+            if col not in columns:
+                db.execute(f"ALTER TABLE submissions ADD COLUMN {col} {definition}")
+        db.execute("""CREATE TABLE IF NOT EXISTS lesson_visits(
+            user_id TEXT NOT NULL, lesson INTEGER NOT NULL,
+            last_viewed TEXT NOT NULL, PRIMARY KEY(user_id, lesson)
+        )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS exercise_attempts(
+            id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
+            lesson INTEGER NOT NULL, score INTEGER NOT NULL,
+            total INTEGER NOT NULL, percent INTEGER NOT NULL,
+            answers_json TEXT NOT NULL, created_at TEXT NOT NULL
+        )""")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_exercise_user ON exercise_attempts(user_id, lesson)")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_visits_user ON lesson_visits(user_id)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_sub_date ON submissions(created_at)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_sub_user ON submissions(user_id)")
         count = db.execute("SELECT COUNT(*) FROM users WHERE role='teacher'").fetchone()[0]
