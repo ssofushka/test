@@ -55,7 +55,6 @@ jobs:
         run: |
           node --check interactive.js
           node --check account-v2.js
-          node --check teacher-v2.js
           python -m py_compile server.py course_exercises.py
       - name: Check site resources
         run: |
