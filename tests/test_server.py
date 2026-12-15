@@ -362,6 +362,37 @@ class AccountTests(unittest.TestCase):
         self.assertEqual(status,200,response)
         self.assertEqual(json.loads(response)["lessons"][2]["submission_status"],"accepted")
 
+    def test_bulk_student_accounts_are_atomic_and_role_protected(self):
+        teacher_cookie,teacher_csrf,_=self.teacher()
+        seed=uuid.uuid4().hex[:8]
+        users=[
+            {"username":"group."+seed+".1","display_name":"Учебный А","group_name":"А"},
+            {"username":"group."+seed+".2","display_name":"Учебный Б","group_name":"А"},
+        ]
+        status,response,_=self.json_call(
+            "POST","/api/students/bulk",{"students":users},teacher_cookie,teacher_csrf
+        )
+        self.assertEqual(status,201,response)
+        items=json.loads(response)["accounts"]
+        self.assertEqual(len(items),2)
+        self.assertNotEqual(items[0]["temporary_password"],items[1]["temporary_password"])
+        for user,record in zip(users,items):
+            self.assertEqual(record["username"],user["username"])
+            cookie,csrf,logged=self.signin(record["username"],record["temporary_password"])
+            self.assertEqual(logged["role"],"student")
+            status,_,_=self.json_call("POST","/api/students/bulk",
+                  {"students":users},cookie,csrf)
+            self.assertEqual(status,403)
+        # One colliding username causes the entire group to be rolled back.
+        bad=[users[0],{"username":"nope."+seed,"display_name":"Другой","group_name":"А"}]
+        status,response,_=self.json_call("POST","/api/students/bulk",
+                         {"students":bad},teacher_cookie,teacher_csrf)
+        self.assertEqual(status,409,response)
+        status,response,_=self.json_call("GET","/api/students",cookie=teacher_cookie)
+        self.assertEqual(status,200,response)
+        names=[row["username"] for row in json.loads(response)]
+        self.assertNotIn("nope."+seed,names)
+
     def test_no_open_self_registration_or_code_download(self):
         code,_,_=self.json_call("POST","/api/auth/register",{"username":"bad"})
         self.assertEqual(code,401)  # Unknown private POST requires authentication.
