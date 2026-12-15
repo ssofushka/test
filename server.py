@@ -28,7 +28,7 @@ from email.parser import BytesParser
 from http import cookies
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import quote, urlsplit, unquote
+from urllib.parse import quote, urlsplit, unquote, parse_qs
 
 from course_exercises import public_tasks, grade, task_set
 
@@ -157,6 +157,71 @@ def public_user(row):
         "role": row["role"], "active": bool(row["active"]),
         "must_change_password": bool(row["must_change_password"])
     }
+
+def load_progress(db, user_id):
+    """Single consolidated view of a student's durable lesson and grading data."""
+    visited = {
+        row["lesson"]: row["last_viewed"]
+        for row in db.execute(
+            "SELECT lesson,last_viewed FROM lesson_visits WHERE user_id=?", (user_id,)
+        )
+    }
+    attempt_rows = db.execute(
+        """SELECT lesson,COUNT(*) AS attempts,MAX(percent) AS best_percent
+           FROM exercise_attempts WHERE user_id=? GROUP BY lesson""", (user_id,)
+    ).fetchall()
+    attempts = {row["lesson"]: dict(row) for row in attempt_rows}
+    latest_attempt = {}
+    for row in db.execute(
+        """SELECT lesson,score,total,percent,created_at
+           FROM exercise_attempts WHERE user_id=?
+           ORDER BY created_at DESC,rowid DESC""", (user_id,)
+    ):
+        latest_attempt.setdefault(row["lesson"], dict(row))
+    most_recent = {}
+    submission_counts = {}
+    for row in db.execute(
+        """SELECT id,lesson,status,feedback,filename,created_at,
+                  reviewed_at,revision_of
+           FROM submissions WHERE user_id=?
+           ORDER BY created_at DESC,rowid DESC""", (user_id,)
+    ):
+        lesson = row["lesson"]
+        submission_counts[lesson] = submission_counts.get(lesson, 0) + 1
+        most_recent.setdefault(lesson, dict(row))
+    lessons = []
+    for lesson in range(1, 14):
+        last = most_recent.get(lesson, {})
+        score = latest_attempt.get(lesson, {})
+        stats = attempts.get(lesson, {})
+        lessons.append({
+            "lesson": lesson, "visited": lesson in visited,
+            "last_viewed": visited.get(lesson),
+            "attempts": stats.get("attempts", 0),
+            "best_percent": stats.get("best_percent"),
+            "last_percent": score.get("percent"),
+            "last_score": score.get("score"),
+            "exercise_total": score.get("total"),
+            "last_trained": score.get("created_at"),
+            "submission_count": submission_counts.get(lesson, 0),
+            "submission_status": last.get("status"),
+            "submission_feedback": last.get("feedback", ""),
+            "submission_file": last.get("filename"),
+            "submission_id": last.get("id"),
+            "submission_at": last.get("created_at"),
+            "reviewed_at": last.get("reviewed_at"),
+        })
+    result = {
+        "viewed": sum(x["visited"] for x in lessons),
+        "trained": sum(x["attempts"] > 0 for x in lessons),
+        "accepted": sum(x["submission_status"] == "accepted" for x in lessons),
+        "awaiting_review": sum(x["submission_status"] == "submitted" for x in lessons),
+        "needs_revision": sum(x["submission_status"] == "revision" for x in lessons),
+        "completed": sum(x["submission_status"] == "accepted" for x in lessons),
+        "total_lessons": 13,
+    }
+    return {"lessons": lessons, "summary": result}
+
 
 def check_upload(filename, content):
     ext = Path(filename).suffix.lower()
@@ -364,6 +429,41 @@ class Handler(SimpleHTTPRequestHandler):
             if teacher is None: return
             return self.send_private_resource(ROOT / "teacher" / "assessment-sheet.ods",
                                               "Оценочный_лист.ods")
+        exercise_match = re.fullmatch(r"/api/exercises/(1[0-3]|[1-9])", path)
+        if exercise_match:
+            lesson = int(exercise_match.group(1))
+            return self.respond(200, {
+                "lesson": lesson, "missions": public_tasks(lesson)
+            })
+        if path == "/api/progress":
+            actor = self.require()
+            if actor is None: return
+            params = parse_qs(urlsplit(self.path).query)
+            requested = params.get("user_id", [actor["id"]])[0]
+            if requested != actor["id"] and actor["role"] != "teacher":
+                return self.respond(403, {"error": "Чужой прогресс закрыт."})
+            with self.db_connect() as db:
+                selected = db.execute(
+                    "SELECT id,username,display_name,group_name,role FROM users WHERE id=?",
+                    (requested,)
+                ).fetchone()
+                if not selected or selected["role"] != "student":
+                    return self.respond(404, {"error": "Ученик не найден."})
+                data = load_progress(db, requested)
+            return self.respond(200, {"student": dict(selected), **data})
+        if path == "/api/teacher/progress":
+            teacher = self.require("teacher")
+            if teacher is None: return
+            with self.db_connect() as db:
+                students = db.execute(
+                    "SELECT id,username,display_name,group_name,active FROM users "
+                    "WHERE role='student' ORDER BY group_name,display_name"
+                ).fetchall()
+                data = []
+                for item in students:
+                    summary = load_progress(db, item["id"])["summary"]
+                    data.append({**dict(item), **summary})
+            return self.respond(200, {"students": data})
         if path == "/api/students":
             teacher = self.require("teacher")
             if teacher is None: return
@@ -378,13 +478,15 @@ class Handler(SimpleHTTPRequestHandler):
             with self.db_connect() as db:
                 if actor["role"] == "teacher":
                     rows = db.execute(
-                        "SELECT id,lesson,student,group_name,filename,size,created_at,user_id "
-                        "FROM submissions ORDER BY created_at DESC LIMIT 2000"
+                        "SELECT id,lesson,student,group_name,filename,size,created_at,user_id,"
+                        "status,feedback,reviewed_at,reviewed_by,revision_of "
+                        "FROM submissions ORDER BY created_at DESC,rowid DESC LIMIT 2000"
                     ).fetchall()
                 else:
                     rows = db.execute(
-                        "SELECT id,lesson,student,group_name,filename,size,created_at,user_id "
-                        "FROM submissions WHERE user_id=? ORDER BY created_at DESC LIMIT 500",
+                        "SELECT id,lesson,student,group_name,filename,size,created_at,user_id,"
+                        "status,feedback,reviewed_at,reviewed_by,revision_of "
+                        "FROM submissions WHERE user_id=? ORDER BY created_at DESC,rowid DESC LIMIT 500",
                         (actor["id"],)
                     ).fetchall()
             return self.respond(200, [dict(row) for row in rows])
