@@ -3,7 +3,7 @@
 (function(){
 "use strict";
 var root=null,course=0,missions=[],answers={},stage=0,feedback=null,selectedLeft=null,
-    busy=false,previouslySaved=null;
+    busy=false,previouslySaved=null,touched={};
 function el(tag,props){var node=document.createElement(tag);if(props)Object.keys(props).forEach(function(k){if(k==="class")node.className=props[k];else if(k==="text")node.textContent=props[k];else node.setAttribute(k,props[k]);});return node}
 function escapeHTML(s){return String(s==null?"":s).replace(/[&<>"']/g,function(x){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]})}
 function link(text,url){return '<a href="'+url+'">'+escapeHTML(text)+'</a>'}
@@ -17,10 +17,11 @@ function answered(task){
  var a=answers[task.id];
  if(task.mode==="formula")return a.length===task.pieces.length;
  if(task.mode==="pairs")return a.every(function(x){return x!==null});
+ if(task.mode==="sequence")return Boolean(touched[task.id]);
  if(task.mode==="number")return String(a).trim()!=="";
  return true;
 }
-function resetAll(){answers={};missions.forEach(function(task){answers[task.id]=resetAnswer(task)});stage=0;feedback=null;selectedLeft=null;busy=false}
+function resetAll(){answers={};touched={};missions.forEach(function(task){answers[task.id]=resetAnswer(task)});stage=0;feedback=null;selectedLeft=null;busy=false}
 function status(text,type){var n=root&&root.querySelector("#trainerStatus");if(n){n.textContent=text;n.className="trainer-status "+(type||"")}}
 function heading(task){
  var count=missions.length,complete=missions.filter(answered).length;
@@ -81,6 +82,25 @@ function render(){
  if(feedback)showFeedback(feedback);
  bindEvents();
 }
+function correctResponse(task,result){
+ if(result.correct)return "";
+ var sol=result.solution;
+ if(task.mode==="number")return '<div class="trainer-right-answer">Правильное число: <b>'+escapeHTML(sol)+'</b></div>';
+ if(task.mode==="formula"){
+  var pieces={};task.pieces.forEach(function(x){pieces[x.id]=x.text});
+  return '<div class="trainer-right-answer">Правильная формула: <code>'+escapeHTML(sol.map(function(id){return pieces[id]}).join(""))+'</code></div>';
+ }
+ if(task.mode==="sequence"){
+  var map={};task.steps.forEach(function(x){map[x.id]=x.text});
+  return '<div class="trainer-right-answer">Верный порядок: '+escapeHTML(sol.map(function(id,i){return (i+1)+". "+map[id]}).join(" → "))+'</div>';
+ }
+ if(task.mode==="pairs"){
+  var left={};task.left.forEach(function(x){left[x.id]=x.text});
+  var right={};task.right.forEach(function(x){right[x.id]=x.text});
+  return '<div class="trainer-right-answer">'+sol.map(function(id,i){return escapeHTML(left[i])+" — "+escapeHTML(right[id])}).join("<br>")+'</div>';
+ }
+ return "";
+}
 function showFeedback(outcome){
  var area=document.createElement("section");area.className="trainer-result";
  var max=outcome.total,correct=outcome.score,pct=outcome.percent;
@@ -88,7 +108,7 @@ function showFeedback(outcome){
  '<div class="trainer-score">'+correct+' <span>/ '+max+'</span></div>'+
  '<p>'+pct+'% правильных решений '+(outcome.saved?'· результат сохранён в твоём аккаунте':'')+'</p>'+
  '<div class="trainer-feedback-list">'+outcome.results.map(function(r,i){return '<div class="trainer-feedback-item '+(r.correct?'correct':'incorrect')+'"><strong>'+
- (r.correct?'✓':'↻')+' '+escapeHTML(missions[i].help)+'</strong><span>'+escapeHTML(r.explanation)+'</span></div>'}).join("")+'</div>'+
+ (r.correct?'✓':'↻')+' '+escapeHTML(missions[i].help)+'</strong><span>'+escapeHTML(r.explanation)+'</span>'+correctResponse(missions[i],r)+'</div>'}).join("")+'</div>'+
  '<div class="trainer-result-actions"><button type="button" class="trainer-next" data-retry="true">Пройти ещё раз</button> '+
  '<a class="trainer-account-link" href="account.html">Мой прогресс →</a></div>';
  root.querySelector(".trainer-shell").replaceWith(area);
@@ -97,7 +117,7 @@ function showFeedback(outcome){
 function moveSequence(index,delta){
  var task=missions[stage],arr=answers[task.id],dest=index+delta;
  if(dest<0||dest>=arr.length)return;
- var removed=arr.splice(index,1)[0];arr.splice(dest,0,removed);render();
+ var removed=arr.splice(index,1)[0];arr.splice(dest,0,removed);touched[task.id]=true;render();
 }
 function bindEvents(){
  root.onclick=function(e){
@@ -159,7 +179,7 @@ async function submit(){
 }
 function loading(){if(root)root.innerHTML='<div class="trainer-loading">▦ Загружаем интерактивные задания…</div>'}
 async function renderCourse(target,lessonId){
- root=target;course=Number(lessonId);missions=[];resetAll;loading();
+ root=target;course=Number(lessonId);missions=[];answers={};touched={};feedback=null;loading();
  try{
   var response=await fetch("api/exercises/"+course,{cache:"no-store"});
   if(!response.ok)throw Error("Для интерактивного тренажёра запусти серверную версию сайта.");
