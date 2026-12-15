@@ -574,6 +574,41 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.respond(200, {"ok": True})
             except (ValueError, TypeError, json.JSONDecodeError) as err:
                 return self.respond(400, {"error": str(err)})
+        if path == "/api/students/bulk":
+            if actor["role"] != "teacher":
+                return self.respond(403, {"error":"Только преподаватель создаёт аккаунты."})
+            try:
+                payload = self.json_body()
+                items = payload.get("students")
+                if not isinstance(items,list) or not 1<=len(items)<=40:
+                    raise ValueError("Можно создать от 1 до 40 аккаунтов за один раз.")
+                prepared = []
+                seen = set()
+                for item in items:
+                    if not isinstance(item,dict):
+                        raise ValueError("Неверная запись об ученике.")
+                    username = normalize_username(item.get("username"))
+                    display = clean(item.get("display_name"),100)
+                    group = clean(item.get("group_name"),40)
+                    if len(display)<2 or username in seen:
+                        raise ValueError("Проверь имена и уникальность логинов.")
+                    seen.add(username)
+                    password = make_temp_password()
+                    prepared.append((str(uuid.uuid4()),username,display,group,
+                                     "student",password_hash(password),1,1,now_utc(),password))
+                with self.db_connect() as db:
+                    for entry in prepared:
+                        db.execute("INSERT INTO users VALUES(?,?,?,?,?,?,?,?,?)",entry[:9])
+                    db.commit()
+                return self.respond(201, {
+                    "accounts":[{"username":row[1],"display_name":row[2],
+                                  "group_name":row[3],"temporary_password":row[9]}
+                                 for row in prepared]
+                })
+            except sqlite3.IntegrityError:
+                return self.respond(409, {"error":"Один из логинов уже существует. Ничего не создано."})
+            except (ValueError,TypeError,json.JSONDecodeError) as err:
+                return self.respond(400, {"error":str(err)})
         if path == "/api/students":
             if actor["role"] != "teacher":
                 return self.respond(403, {"error": "Только преподаватель создаёт аккаунты."})
