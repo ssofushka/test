@@ -98,7 +98,7 @@ main{min-width:0;overflow:auto;padding:28px clamp(16px,3vw,48px)}
 (function(){
 "use strict";
 var data=window.OFFICE_CLASS_DATA;
-var lessons=data.lessons,quizzes=data.quizzes,side=document.getElementById("sidebar"),root=document.getElementById("content");
+var lessons=data.lessons,side=document.getElementById("sidebar"),root=document.getElementById("content");
 var current=0,tab="slides",page=1,authSession=null,thumbsOpen=false;
 function num(id){return String(id).padStart(2,"0")}
 function slidePath(id,n){return "slides/"+num(id)+"/"+String(n).padStart(3,"0")+".webp"}
