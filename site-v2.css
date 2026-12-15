@@ -126,3 +126,5 @@ main{padding-top:18px;padding-bottom:24px}
 .trainer-account-link{display:inline-block;margin-left:10px;color:#205d3b;font-weight:750}
 .trainer-loading,.trainer-unavailable{padding:30px;color:#4c7156;background:white;border-radius:12px}
 @media(max-width:700px){.pairs-grid{grid-template-columns:1fr}.trainer-feedback-list{grid-template-columns:1fr}.trainer-actions{flex-wrap:wrap}.trainer-actions button{flex:1}.trainer-top{padding:18px}.trainer-workzone{min-height:0}.match-option{min-height:46px}}
+
+.trainer-right-answer{font-size:12px;border-top:1px solid #e6e9d8;padding-top:7px;margin-top:3px;color:#604c29;line-height:1.55}.trainer-right-answer code{white-space:normal;overflow-wrap:anywhere;font-weight:800;color:#2d593e}
