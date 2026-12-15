@@ -5,11 +5,11 @@
 .brand-link:hover{color:#ebc47a}
 .toggle-sidebar{display:flex;align-items:center;gap:7px;white-space:nowrap;background:#225439;color:white;border:1px solid #47745a;border-radius:8px;padding:8px 11px;font-size:13px;font-weight:700;line-height:1}
 .toggle-sidebar:hover{background:#30684b}
-#courseSidebar{transition:padding .2s ease}
+#sidebar{transition:padding .2s ease}
 .layout{transition:grid-template-columns .2s ease}
 body.sidebar-collapsed .layout{grid-template-columns:0 minmax(0,1fr)}
-body.sidebar-collapsed #courseSidebar{padding:0;overflow:hidden;border:0;visibility:hidden}
-body.sidebar-collapsed #courseSidebar>*{display:none}
+body.sidebar-collapsed #sidebar{padding:0;overflow:hidden;border:0;visibility:hidden}
+body.sidebar-collapsed #sidebar>*{display:none}
 .lessonlink.selected{box-shadow:0 2px 9px #102e1d10}
 main .wrap{max-width:1280px}
 .slide-stage{width:100%;aspect-ratio:16/9;height:auto;max-height:min(56dvh,670px);min-height:0;margin:10px auto 8px;display:flex;align-items:center;justify-content:center}
@@ -45,8 +45,8 @@ main{padding-top:18px;padding-bottom:24px}
  .teacher-menu{margin-left:auto;order:1}
  #homeButton{display:none}
  .layout{grid-template-columns:minmax(0,1fr);height:auto;min-height:0}
- #courseSidebar{max-height:175px}
- body.sidebar-collapsed #courseSidebar{max-height:0}
+ #sidebar{max-height:175px}
+ body.sidebar-collapsed #sidebar{max-height:0}
  main{padding:12px}
  .slide-stage{max-height:51dvh}
  .slide-stage>img{max-height:51dvh}
@@ -55,7 +55,7 @@ main{padding-top:18px;padding-bottom:24px}
  .slides-panel .note{font-size:10px}
  .slides-panel h2{font-size:16px}
 }
-@media(prefers-reduced-motion:reduce){.layout,#courseSidebar{transition:none}}
+@media(prefers-reduced-motion:reduce){.layout,#sidebar{transition:none}}
 /* Interactive mission interface */
 .trainer-shell{border:1px solid #cee2d5;border-radius:17px;overflow:hidden;background:#fff;box-shadow:0 7px 25px #0e39200a}
 .trainer-top{background:linear-gradient(130deg,#133f29,#236c48);color:white;padding:22px clamp(18px,4vw,36px) 15px}
