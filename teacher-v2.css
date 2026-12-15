@@ -1,0 +1,38 @@
+/* Teacher review queue and class performance */
+.teacher-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:17px 0}
+.teacher-summary .metric{background:#f0f7f2;border:1px solid #d5e7db;border-radius:11px;padding:13px}
+.teacher-summary strong{display:block;color:#1b7347;font:800 30px/1.1 system-ui}
+.teacher-summary span{font-size:11px;color:#5e7e69}
+.teacher-filters{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:15px 0}
+.teacher-filters input{max-width:330px;flex:1}
+.teacher-filters select{border:1px solid #b5caba;background:#fff;color:#24563c;border-radius:9px;padding:10px;min-width:145px;font:inherit}
+.teacher-filter-select{margin-right:auto;min-width:170px}
+.status-label{display:inline-block;border-radius:18px;padding:4px 10px;font-size:12px;font-weight:800;white-space:nowrap;background:#e6edf6;color:#31618b}
+.status-label.accepted{background:#e2f5e8;color:#18663e}
+.status-label.revision{background:#fff0d9;color:#96601f}
+.status-label.submitted{background:#e3eef9;color:#34648c}
+.teacher-feedback{padding:9px 11px;background:#fff8e9;border-left:3px solid #d6a13d;border-radius:5px;font-size:12px;margin:8px 0 0;color:#7a5326;max-width:420px;white-space:pre-wrap}
+.progress-line{height:6px;border-radius:10px;background:#e1eee6;overflow:hidden;min-width:130px}
+.progress-line span{height:100%;display:block;background:linear-gradient(90deg,#2c8755,#d8a444)}
+.progress-text{display:flex;gap:7px;align-items:center;flex-wrap:wrap;font-size:11px;color:#557663}
+.progress-text strong{color:#246743}
+.student-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin:13px 0}
+.student-detail{border:1px solid #dae8df;border-radius:9px;background:#fbfefc;padding:11px;font-size:12px}
+.student-detail b{display:block;margin-bottom:7px;font-size:13px;color:#285b3b}
+.student-detail span{display:block;color:#647c6b;margin:3px 0}
+.teacher-dialog{border:0;border-radius:16px;padding:0;box-shadow:0 18px 70px #001c0d55;max-width:min(560px,calc(100vw - 24px));width:100%;color:#21452e}
+.teacher-dialog::backdrop{background:#0b2419aa;backdrop-filter:blur(3px)}
+.dialog-content{padding:25px;display:grid;gap:12px}
+.dialog-content h2{font:700 26px/1.2 Georgia,serif;margin:0}
+.dialog-content p{font-size:13px;margin:0;color:#6b816e}
+.dialog-content label{font-size:13px;font-weight:750}
+.dialog-content textarea{border:1px solid #aebfb4;border-radius:9px;resize:vertical;min-height:110px;padding:12px;font:inherit;width:100%}
+.dialog-content select{padding:12px;border:1px solid #b5caba;background:#fff;color:#244b35;border-radius:8px;font:inherit}
+.dialog-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.review-detail{color:#627c68;font-size:11px}
+.review-ready{border-left:3px solid #d4a743;background:#fff9ed;padding:9px;color:#765421;font-size:12px}
+.student-progress-box{border:1px solid #d5e6da;border-radius:11px;background:#f9fcfa;padding:14px;margin:12px 0}
+.student-progress-box h3{margin:0 0 12px;color:#245a3a}
+.student-progress-box button{font-size:12px}
+@media(max-width:850px){.teacher-summary{grid-template-columns:repeat(2,1fr)}.teacher-filters{align-items:stretch}.teacher-filters input{max-width:none}}
+@media(max-width:600px){.teacher-summary{grid-template-columns:repeat(2,1fr)}.dialog-actions{justify-content:stretch}.dialog-actions button{flex:1}}
