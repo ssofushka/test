@@ -41,7 +41,10 @@ jobs:
           for name in ('index.html','teacher.html','login.html','account.html'):
               html=Path(name).read_text('utf-8')
               code='\n'.join(re.findall(r'<script>([\s\S]*?)</script>',html))
-              if not code.strip():raise RuntimeError('No script in '+name)
+              if not code.strip():
+                  assert 'src="account-v2.js"' in html, 'No script in '+name
+                  print('External JavaScript linked:',name)
+                  continue
               with tempfile.NamedTemporaryFile('w',suffix='.js',encoding='utf-8') as f:
                   f.write(code)
                   f.flush()
@@ -52,6 +55,7 @@ jobs:
         run: |
           node --check interactive.js
           node --check account-v2.js
+          node --check teacher-v2.js
           python -m py_compile server.py course_exercises.py
       - name: Check site resources
         run: |
