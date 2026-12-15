@@ -262,7 +262,13 @@ document.addEventListener("keydown",function(e){if(!current||tab!=="slides"||e.t
 document.getElementById("brandHome").addEventListener("click",function(event){event.preventDefault();home();document.querySelector("main").scrollTop=0;window.scrollTo(0,0)});
 document.getElementById("sidebarToggle").addEventListener("click",function(){toggleSidebar()});
 try{toggleSidebar(localStorage.getItem("office-class-sidebar")==="closed")}catch(err){toggleSidebar(false)}
-home();
+var deepLink=new URLSearchParams(location.hash.replace(/^#/,""));
+var targetId=Number(deepLink.get("lesson"));
+var targetTab=deepLink.get("tab");
+if(targetId>=1&&targetId<=13&&Number.isInteger(targetId)){
+ tab=["slides","video","practice","quiz"].indexOf(targetTab)!==-1?targetTab:"slides";
+ showLesson(targetId,true);
+}else home();
 refreshAuthState();
 })();
 </script>
