@@ -86,6 +86,7 @@ main{min-width:0;overflow:auto;padding:28px clamp(16px,3vw,48px)}
 #slideError[hidden]{display:none}
 @media(max-width:680px){.slide-toolbar .counter{order:-1;width:100%;text-align:center}.slide-stage{min-height:180px}.slide-fullscreen{font-size:19px;padding:6px 10px}.slide-thumbs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
+.practice-approved{color:#147041;font-weight:850}.practice-pending{color:#2e6a90;font-weight:750}.practice-revision{color:#97601f}.practice-feedback{padding:10px 12px;border-left:3px solid #d5a042;border-radius:7px;background:#fff9eb;color:#6b5229;white-space:pre-wrap}
 </style>
 <link rel="stylesheet" href="site-v2.css">
 <script src="data.js"></script>
@@ -198,8 +199,27 @@ async function checkUploadAvailability(){
  if(!document.contains(form))return;
  if(session.user.role!=="student"){status.textContent="Для сдачи работы необходимо войти в ученический аккаунт.";return}
  if(session.user.must_change_password){status.innerHTML='Для сдачи работы сначала <a href="account.html">измени временный пароль</a>.';return}
+ var progressResponse=await fetch("api/progress",{cache:"no-store",credentials:"same-origin"});
+ var progress=progressResponse.ok?await progressResponse.json():null;
+ var currentLesson=Number(form.querySelector('input[name="lesson_id"]').value);
+ var item=progress&&progress.lessons.find(function(row){return row.lesson===currentLesson});
+ if(item&&item.submission_status==="accepted"){
+  status.innerHTML='<span class="practice-approved">✓ Работа зачтена преподавателем.</span>'+
+   (item.submission_feedback?'<p>'+esc(item.submission_feedback)+'</p>':'');
+  form.style.display="none";return;
+ }
+ if(item&&item.submission_status==="submitted"){
+  status.innerHTML='<span class="practice-pending">Работа на проверке. После решения преподавателя здесь появится статус.</span>';
+  form.style.display="none";return;
+ }
  form.style.display="block";form.querySelector('button[type="submit"]').disabled=false;
- status.textContent="Отправка от имени: "+session.user.display_name+" ("+session.user.username+").";
+ if(item&&item.submission_status==="revision"){
+  status.innerHTML='<strong class="practice-revision">↶ Возвращено на доработку</strong>'+
+    '<p class="practice-feedback">'+esc(item.submission_feedback||"Проверь замечания в личном кабинете.")+'</p>'+
+    '<p>Загрузи исправленный ODS, он сохранится новой версией.</p>';
+ }else{
+  status.textContent="Отправка от имени: "+session.user.display_name+" ("+session.user.username+").";
+ }
  }catch(err){
  if(document.contains(form))status.innerHTML='Чтобы сдать работу, <a href="login.html">войди в ученический аккаунт</a>. Просмотр материалов доступен без входа.';
  }
@@ -252,8 +272,8 @@ document.addEventListener("submit",async function(event){
  if(session.user.role!=="student"||session.user.must_change_password)throw Error("Проверь свою учётную запись");
  var response=await fetch("api/submissions",{method:"POST",body:formData,credentials:"same-origin",headers:{"X-CSRF-Token":session.csrf_token}});
  var answer=await response.json();if(!response.ok)throw Error(answer.error||"Ошибка сервера");
- help.textContent="Работа «"+answer.filename+"» успешно получена сервером. Номер отправки: "+answer.id;
- form.reset();
+ help.textContent="Работа «"+answer.filename+"» получена. Статус: на проверке. Номер: "+answer.id;
+ form.reset();form.style.display="none";
  }catch(err){help.textContent="Не удалось отправить работу: "+err.message}
  finally{button.disabled=false}
 });
