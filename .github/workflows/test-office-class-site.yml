@@ -4,6 +4,12 @@ on:
     branches: [office-class-website]
     paths:
       - index.html
+      - interactive.js
+      - site-v2.css
+      - course_exercises.py
+      - account-v2.js
+      - account-v2.css
+      - teacher-v2.css
       - teacher.html
       - start_demo.py
       - account.html
@@ -42,6 +48,11 @@ jobs:
                   subprocess.run(['node','--check',f.name],check=True)
                   print('JavaScript OK:',name)
           PY
+      - name: Validate interactive mission and dashboard scripts
+        run: |
+          node --check interactive.js
+          node --check account-v2.js
+          python -m py_compile server.py course_exercises.py
       - name: Check site resources
         run: |
           python - <<'PY'
@@ -67,5 +78,7 @@ jobs:
           assert not Path('examples/13.ods').exists(), 'The unique dashboard project has no example'
           for name in ('templates/05-v1.ods','templates/05-v2.ods','teacher.html','login.html','account.html'):
               assert Path(name).is_file(),name
-          print('Complete: course, original lab SVGs, all available examples, student accounts.')
+          for name in ('interactive.js','account-v2.js','account-v2.css','site-v2.css','teacher-v2.css','course_exercises.py'):
+              assert Path(name).is_file() and Path(name).stat().st_size>100,name
+          print('Complete: course, original lab SVGs, interactive missions, accounts and progress.')
           PY
