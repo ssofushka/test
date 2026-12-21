@@ -4,6 +4,9 @@ on:
     branches: [office-class-website]
     paths:
       - scripts/ui_e2e.py
+      - index.html
+      - interactive.js
+      - server.py
       - .github/workflows/ui-end-to-end.yml
   workflow_dispatch:
 jobs:
