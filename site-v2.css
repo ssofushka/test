@@ -168,3 +168,11 @@ main{padding-top:18px;padding-bottom:24px}
 .mission-locked{margin-top:14px;font-size:12px;color:#6b816e;border-top:1px solid #dfece4;padding-top:12px}
 .trainer-stepdot:disabled{opacity:.55;cursor:not-allowed}
 .trainer-result-actions [data-retry]{display:none}
+
+/* Do not display broken/misrendered slide frames. */
+.slide-stage.slide-unavailable{background:#e8f2eb;min-height:110px;aspect-ratio:auto}
+.slide-stage.slide-unavailable #slideImage,
+.slide-stage.slide-unavailable .slide-float-controls,
+.slide-stage.slide-unavailable .slide-fullscreen{display:none!important}
+.slide-fidelity-message{margin-top:12px;padding:13px;border-radius:9px;border:1px solid #d5e7db;background:#f0f7f2;color:#335d42;font-size:13px}
+.slide-fidelity-message[hidden]{display:none}
