@@ -775,28 +775,6 @@ class Handler(SimpleHTTPRequestHandler):
         challenge = re.fullmatch(r"/api/exercises/(1[0-3]|[1-9])/submit", path)
         if challenge:
             return self.respond(410, {"error":"Используй поэтапную проверку заданий."})
-        if False:
-            if actor["role"] != "student":
-                return self.respond(403, {"error": "Прогресс сохраняется в аккаунте ученика."})
-            if actor["must_change_password"]:
-                return self.respond(403, {"error": "Сначала измени временный пароль."})
-            if not self.rate_limit("exercises:"+actor["id"], limit=35): return
-            try:
-                lesson = int(challenge.group(1))
-                answers = self.json_body().get("answers")
-                result = grade(lesson, answers)
-                with self.db_connect() as db:
-                    db.execute(
-                        "INSERT INTO exercise_attempts VALUES(?,?,?,?,?,?,?,?)",
-                        (str(uuid.uuid4()), actor["id"], lesson, result["score"],
-                         result["total"], result["percent"],
-                         json.dumps(answers,ensure_ascii=False), now_utc())
-                    )
-                    db.commit()
-                return self.respond(200, {**result, "saved": True,
-                                           "lesson": lesson})
-            except (ValueError,TypeError,json.JSONDecodeError) as err:
-                return self.respond(400, {"error": str(err)})
         review = re.fullmatch(r"/api/submissions/([a-f0-9-]{36})/review",path)
         if review:
             if actor["role"] != "teacher":
