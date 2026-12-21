@@ -232,65 +232,85 @@ class AccountTests(unittest.TestCase):
         finally:
             server.DEMO_MODE = original
 
-    def test_interactive_missions_are_server_graded_and_saved_per_student(self):
+    def test_interactive_missions_are_checked_once_and_persisted_after_relogin(self):
         import course_exercises
-        teacher_cookie, teacher_csrf, teacher = self.teacher()
+        teacher_cookie, teacher_csrf, _ = self.teacher()
         name, initial = self.make_student(teacher_cookie, teacher_csrf)
         student_cookie, csrf, student = self.signin(name, initial)
-        # No answer keys are sent to students before completing an exercise.
-        status, content, _ = self.req("GET", "/api/exercises/7")
-        self.assertEqual(status, 200)
-        missions = json.loads(content)["missions"]
-        self.assertGreaterEqual(len(missions), 3)
-        self.assertTrue(all("solution" not in m for m in missions))
-        code, result, _ = self.json_call(
-            "POST", "/api/exercises/7/submit",
-            {"answers": {}}, student_cookie, csrf
-        )
-        self.assertEqual(code, 403, result) # temporary password
-        code, result, _ = self.json_call(
-            "POST", "/api/auth/change-password",
-            {"current_password": initial,"new_password":"NewPasswordForInteractive2026"},
-            student_cookie, csrf
-        )
-        self.assertEqual(code, 200, result)
-        code, result, _ = self.json_call("POST", "/api/progress/visit",
-                                        {"lesson":7},student_cookie,csrf)
-        self.assertEqual(code, 200, result)
-        answers = {t["id"]: course_exercises.solution(t)
-                   for t in course_exercises.task_set(7)}
-        code, result, _ = self.json_call(
-            "POST", "/api/exercises/7/submit",
-            {"answers": answers}, student_cookie, csrf
-        )
-        self.assertEqual(code, 200, result)
-        graded=json.loads(result)
-        self.assertEqual(graded["score"],graded["total"])
-        self.assertEqual(graded["percent"],100)
-        self.assertTrue(graded["saved"])
-        # Second, imperfect attempt: best score persists, last score changes.
-        answers["number"] = -111
-        code,result,_=self.json_call(
-            "POST","/api/exercises/7/submit",{"answers":answers},
-            student_cookie,csrf
-        )
-        self.assertEqual(code,200,result)
-        self.assertLess(json.loads(result)["percent"],100)
-        status,result,_=self.json_call("GET","/api/progress",cookie=student_cookie)
-        self.assertEqual(status,200,result)
-        lesson=json.loads(result)["lessons"][6]
+        code, raw, _ = self.req("GET", "/api/exercises/7",headers={"Cookie":student_cookie})
+        self.assertEqual(code,200,raw)
+        payload = json.loads(raw)
+        self.assertGreaterEqual(len(payload["missions"]),3)
+        self.assertTrue(all("solution" not in m for m in payload["missions"]))
+        self.assertEqual(payload["checked"],{})
+        first = course_exercises.task_set(7)[0]
+        right = course_exercises.solution(first)
+        code,raw,_=self.json_call("POST","/api/exercises/7/check",
+            {"mission_id":first["id"],"answer":right},student_cookie,csrf)
+        self.assertEqual(code,403,raw)  # temporary password
+        code,raw,_=self.json_call("POST","/api/auth/change-password",
+            {"current_password":initial,"new_password":"NewPasswordForInteractive2026"},
+            student_cookie,csrf)
+        self.assertEqual(code,200,raw)
+        code,raw,_=self.json_call("POST","/api/progress/visit",{"lesson":7},
+            student_cookie,csrf)
+        self.assertEqual(code,200,raw)
+        code,raw,_=self.json_call("POST","/api/exercises/7/check",
+            {"mission_id":first["id"],"answer":right},student_cookie,csrf)
+        self.assertEqual(code,200,raw)
+        result=json.loads(raw)
+        self.assertTrue(result["correct"])
+        self.assertTrue(result["saved"])
+        self.assertFalse(result["already_checked"])
+        # A second POST returns the saved result, never overwriting it.
+        code,raw,_=self.json_call("POST","/api/exercises/7/check",
+            {"mission_id":first["id"],"answer":[-1]},student_cookie,csrf)
+        self.assertEqual(code,200,raw)
+        self.assertTrue(json.loads(raw)["correct"])
+        self.assertTrue(json.loads(raw)["already_checked"])
+        code,raw,_=self.json_call("GET","/api/exercises/7",cookie=student_cookie)
+        self.assertEqual(code,200,raw)
+        self.assertIn(first["id"],json.loads(raw)["checked"])
+        self.assertTrue(json.loads(raw)["checked"][first["id"]]["correct"])
+        code,raw,_=self.json_call("GET","/api/progress",cookie=student_cookie)
+        self.assertEqual(code,200,raw)
+        lesson=json.loads(raw)["lessons"][6]
         self.assertTrue(lesson["visited"])
-        self.assertEqual(lesson["attempts"],2)
-        self.assertEqual(lesson["best_percent"],100)
+        self.assertEqual(lesson["missions_checked"],1)
+        self.assertEqual(lesson["missions_correct"],1)
         self.assertLess(lesson["last_percent"],100)
-        self.assertGreaterEqual(json.loads(result)["summary"]["trained"],1)
-        status,_,_=self.json_call("GET","/api/progress?user_id="+student["id"],cookie=teacher_cookie)
-        self.assertEqual(status,200)
-        status,_,_=self.json_call("GET","/api/teacher/progress",cookie=student_cookie)
-        self.assertEqual(status,403)
-        status,overview,_=self.json_call("GET","/api/teacher/progress",cookie=teacher_cookie)
-        self.assertEqual(status,200,overview)
-        self.assertTrue(any(x["username"]==name for x in json.loads(overview)["students"]))
+        # Finish remaining missions: include one intentionally incorrect answer.
+        for task in course_exercises.task_set(7)[1:]:
+            answer=course_exercises.solution(task)
+            if task["id"]=="number":answer=-111
+            code,raw,_=self.json_call("POST","/api/exercises/7/check",
+                {"mission_id":task["id"],"answer":answer},student_cookie,csrf)
+            self.assertEqual(code,200,raw)
+        code,raw,_=self.json_call("GET","/api/progress",cookie=student_cookie)
+        lesson=json.loads(raw)["lessons"][6]
+        self.assertTrue(lesson["missions_finished"])
+        self.assertEqual(lesson["missions_checked"],len(course_exercises.task_set(7)))
+        self.assertEqual(lesson["missions_correct"],len(course_exercises.task_set(7))-1)
+        self.assertGreaterEqual(json.loads(raw)["summary"]["trained"],1)
+        # Switching users cannot see another's results.
+        other_name,other_temp=self.make_student(teacher_cookie,teacher_csrf)
+        other_cookie,_,_=self.signin(other_name,other_temp)
+        code,raw,_=self.json_call("GET","/api/exercises/7",cookie=other_cookie)
+        self.assertEqual(code,200)
+        self.assertEqual(json.loads(raw)["checked"],{})
+        code,_,_=self.json_call("GET","/api/progress?user_id="+student["id"],cookie=other_cookie)
+        self.assertEqual(code,403)
+        code,_,_=self.json_call("GET","/api/progress?user_id="+student["id"],cookie=teacher_cookie)
+        self.assertEqual(code,200)
+        code,_,_=self.json_call("POST","/api/exercises/7/submit",
+                              {"answers":{}},student_cookie,csrf)
+        self.assertEqual(code,410)
+        code,_,_=self.json_call("POST","/api/auth/logout",{},student_cookie,csrf)
+        self.assertEqual(code,200)
+        fresh_cookie,_,_=self.signin(name,"NewPasswordForInteractive2026")
+        code,raw,_=self.json_call("GET","/api/exercises/7",cookie=fresh_cookie)
+        self.assertEqual(code,200)
+        self.assertEqual(len(json.loads(raw)["checked"]),len(course_exercises.task_set(7)))
 
     def test_revision_feedback_new_upload_and_acceptance_survive_relogin(self):
         tc,tcsrf,_=self.teacher()
