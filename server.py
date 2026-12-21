@@ -130,6 +130,13 @@ def init_storage():
             total INTEGER NOT NULL, percent INTEGER NOT NULL,
             answers_json TEXT NOT NULL, created_at TEXT NOT NULL
         )""")
+        db.execute("""CREATE TABLE IF NOT EXISTS mission_results(
+            user_id TEXT NOT NULL, lesson INTEGER NOT NULL,
+            mission_id TEXT NOT NULL, answer_json TEXT NOT NULL,
+            correct INTEGER NOT NULL, checked_at TEXT NOT NULL,
+            PRIMARY KEY (user_id,lesson,mission_id)
+        )""")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_mission_user ON mission_results(user_id,lesson)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_exercise_user ON exercise_attempts(user_id, lesson)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_visits_user ON lesson_visits(user_id)")
         db.execute("CREATE INDEX IF NOT EXISTS idx_sub_date ON submissions(created_at)")
@@ -178,6 +185,15 @@ def load_progress(db, user_id):
            ORDER BY created_at DESC,rowid DESC""", (user_id,)
     ):
         latest_attempt.setdefault(row["lesson"], dict(row))
+    # Current interactive checks are one-shot and persisted separately from legacy quizzes.
+    mission_scores = {}
+    for row in db.execute(
+        """SELECT lesson,COUNT(*) AS checked,SUM(correct) AS correct
+           FROM mission_results WHERE user_id=? GROUP BY lesson""", (user_id,)
+    ):
+        mission_scores[row["lesson"]] = {
+            "checked": row["checked"], "correct": row["correct"]
+        }
     most_recent = {}
     submission_counts = {}
     for row in db.execute(
@@ -194,14 +210,22 @@ def load_progress(db, user_id):
         last = most_recent.get(lesson, {})
         score = latest_attempt.get(lesson, {})
         stats = attempts.get(lesson, {})
+        checked = mission_scores.get(lesson, {}).get("checked", 0)
+        right = mission_scores.get(lesson, {}).get("correct", 0)
+        expected = len(task_set(lesson))
+        instant_percent = round(100 * right / expected) if checked else None
         lessons.append({
             "lesson": lesson, "visited": lesson in visited,
+            "missions_checked": checked,
+            "missions_correct": right,
+            "missions_total": expected,
+            "missions_finished": checked == expected,
             "last_viewed": visited.get(lesson),
-            "attempts": stats.get("attempts", 0),
-            "best_percent": stats.get("best_percent"),
-            "last_percent": score.get("percent"),
-            "last_score": score.get("score"),
-            "exercise_total": score.get("total"),
+            "attempts": checked or stats.get("attempts", 0),
+            "best_percent": instant_percent if checked else stats.get("best_percent"),
+            "last_percent": instant_percent if checked else score.get("percent"),
+            "last_score": right if checked else score.get("score"),
+            "exercise_total": expected if checked else score.get("total"),
             "last_trained": score.get("created_at"),
             "submission_count": submission_counts.get(lesson, 0),
             "submission_status": last.get("status"),
@@ -213,7 +237,7 @@ def load_progress(db, user_id):
         })
     result = {
         "viewed": sum(x["visited"] for x in lessons),
-        "trained": sum(x["attempts"] > 0 for x in lessons),
+        "trained": sum(x["missions_finished"] or x["attempts"] > 0 for x in lessons),
         "accepted": sum(x["submission_status"] == "accepted" for x in lessons),
         "awaiting_review": sum(x["submission_status"] == "submitted" for x in lessons),
         "needs_revision": sum(x["submission_status"] == "revision" for x in lessons),
@@ -432,8 +456,26 @@ class Handler(SimpleHTTPRequestHandler):
         exercise_match = re.fullmatch(r"/api/exercises/(1[0-3]|[1-9])", path)
         if exercise_match:
             lesson = int(exercise_match.group(1))
+            checked = {}
+            actor = self.actor()
+            if actor is not None and actor["role"] == "student":
+                with self.db_connect() as db:
+                    rows = db.execute(
+                        "SELECT mission_id,answer_json,correct,checked_at "
+                        "FROM mission_results WHERE user_id=? AND lesson=?",
+                        (actor["id"],lesson)
+                    ).fetchall()
+                for row in rows:
+                    task = next((t for t in task_set(lesson) if t["id"]==row["mission_id"]),None)
+                    if task is None: continue
+                    checked[row["mission_id"]] = {
+                        **next(x for x in grade(lesson,{task["id"]:json.loads(row["answer_json"])})["results"]
+                               if x["id"]==task["id"]),
+                        "checked_at":row["checked_at"],
+                    }
             return self.respond(200, {
-                "lesson": lesson, "missions": public_tasks(lesson)
+                "lesson": lesson, "missions": public_tasks(lesson),
+                "checked": checked
             })
         if path == "/api/progress":
             actor = self.require()
@@ -685,8 +727,55 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.respond(200, {"ok": True,"lesson": lesson})
             except (ValueError,TypeError,json.JSONDecodeError) as err:
                 return self.respond(400, {"error": str(err)})
+        check = re.fullmatch(r"/api/exercises/(1[0-3]|[1-9])/check", path)
+        if check:
+            if actor["role"] != "student":
+                return self.respond(403, {"error":"Проверка доступна только ученику."})
+            if actor["must_change_password"]:
+                return self.respond(403, {"error":"Сначала измени временный пароль."})
+            if not self.rate_limit("missions:" + actor["id"],limit=80): return
+            try:
+                lesson = int(check.group(1))
+                data = self.json_body()
+                mission = data.get("mission_id")
+                answer = data.get("answer")
+                task = next((t for t in task_set(lesson) if t["id"]==mission),None)
+                if task is None: raise ValueError("Неизвестное задание.")
+                if len(json.dumps(answer,ensure_ascii=False)) > 2000:
+                    raise ValueError("Ответ слишком длинный.")
+                with self.db_connect() as db:
+                    prior = db.execute(
+                        "SELECT answer_json,correct,checked_at FROM mission_results "
+                        "WHERE user_id=? AND lesson=? AND mission_id=?",
+                        (actor["id"],lesson,mission)
+                    ).fetchone()
+                    if prior:
+                        prior_answer = json.loads(prior["answer_json"])
+                        result = next(item for item in grade(lesson,{mission:prior_answer})["results"]
+                                      if item["id"]==mission)
+                        return self.respond(200, {**result,"saved":True,
+                              "already_checked":True,"checked_at":prior["checked_at"]})
+                    result = next(item for item in grade(lesson,{mission:answer})["results"]
+                                  if item["id"]==mission)
+                    checked_at = now_utc()
+                    try:
+                        db.execute(
+                            "INSERT INTO mission_results VALUES(?,?,?,?,?,?)",
+                            (actor["id"],lesson,mission,
+                             json.dumps(answer,ensure_ascii=False),int(result["correct"]),checked_at)
+                        )
+                        db.commit()
+                    except sqlite3.IntegrityError:
+                        return self.respond(409,{"error":"Ответ уже проверен; перезагрузи тренажёр."})
+                return self.respond(200, {**result,"saved":True,
+                        "already_checked":False,"checked_at":checked_at})
+            except (ValueError,TypeError,json.JSONDecodeError) as err:
+                return self.respond(400,{"error":str(err)})
+        # Obsolete end-of-quiz submission is intentionally disabled: no retries.
         challenge = re.fullmatch(r"/api/exercises/(1[0-3]|[1-9])/submit", path)
         if challenge:
+            return self.respond(410, {"error":"Используй поэтапную проверку заданий."})
+        if False:
             if actor["role"] != "student":
                 return self.respond(403, {"error": "Прогресс сохраняется в аккаунте ученика."})
             if actor["must_change_password"]:
