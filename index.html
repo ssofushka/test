@@ -108,11 +108,15 @@ function lesson(id){return lessons.filter(function(x){return x.id===id})[0]}
 function renderSidebar(){side.innerHTML="<h2>Содержание</h2>"+lessons.map(function(l){return '<button class="lessonlink '+(current===l.id?"selected":"")+'" data-lesson="'+l.id+'"><span>'+num(l.id)+'</span>'+esc(l.title)+'</button>'}).join("")}
 function home(){
  current=0;renderSidebar();
+ if(location.hash!=="#home")history.replaceState(null,"","#home");
  var cells=["A","B","C","D","Товар","Цена","Кол-во","Сумма","Бумага","250","4","1000","Ручка","35","10","350"];
  root.innerHTML='<section class="cover"><div><div class="eyebrow">ИНТЕРАКТИВНЫЙ УЧЕБНИК</div><h1>Офисные технологии</h1><p>Все занятия LibreOffice Calc в одном месте. Оригинальные презентации, видеоуроки, практические задания и проверка знаний.</p><button class="button light" data-lesson="1">Открыть первую тему →</button></div><div class="sheetart"><div class="sheethead">▦ Таблица расчётов</div><div class="cells">'+cells.map(function(v){return "<span>"+v+"</span>"}).join("")+'</div></div></section><h2 style="margin-top:28px">Темы курса</h2><div class="grid">'+lessons.map(function(l){return '<button class="tile" data-lesson="'+l.id+'"><small>ТЕМА '+num(l.id)+'</small><strong>'+esc(l.title)+'</strong><p>'+esc(l.description)+'</p></button>'}).join("")+'</div>';
 }
 function showLesson(id,keepTab){
- if(!lesson(id))return;current=id;page=1;thumbsOpen=false;if(!keepTab)tab="slides";renderSidebar();renderLesson();document.querySelector("main").scrollTop=0;window.scrollTo(0,0);markLessonVisited(id);
+ if(!lesson(id))return;current=id;page=1;thumbsOpen=false;if(!keepTab)tab="slides";
+ var targetHash="#lesson="+id+"&tab="+tab;
+ if(location.hash!==targetHash)history.replaceState(null,"",targetHash);
+ renderSidebar();renderLesson();document.querySelector("main").scrollTop=0;window.scrollTo(0,0);markLessonVisited(id);
 }
 function renderLesson(){
  var l=lesson(current);
@@ -254,7 +258,7 @@ document.getElementById("homeButton").onclick=home;
 document.addEventListener("click",function(e){
  var b=e.target.closest("[data-lesson],[data-tab],[data-page],[data-page-to],[data-fullscreen]");if(!b)return;
  if(b.hasAttribute("data-lesson")){var n=Number(b.getAttribute("data-lesson"));if(n>=1&&n<=13)showLesson(n);}
- else if(b.hasAttribute("data-tab")){tab=b.getAttribute("data-tab");renderLesson();}
+ else if(b.hasAttribute("data-tab")){tab=b.getAttribute("data-tab");history.replaceState(null,"","#lesson="+current+"&tab="+tab);renderLesson();}
  else if(b.hasAttribute("data-page"))goPage(Number(b.getAttribute("data-page")));
  else if(b.hasAttribute("data-page-to"))showSlide(Number(b.getAttribute("data-page-to")));
  else if(b.hasAttribute("data-fullscreen"))slideFullscreen();
@@ -280,6 +284,14 @@ document.addEventListener("submit",async function(event){
 document.addEventListener("toggle",function(e){if(e.target.id==="slideThumbs")thumbsOpen=e.target.open},true);
 document.addEventListener("keydown",function(e){if(!current||tab!=="slides"||e.target.matches("input,textarea"))return;if(e.key==="Escape"&&document.fullscreenElement)document.exitFullscreen()});
 document.getElementById("brandHome").addEventListener("click",function(event){event.preventDefault();home();document.querySelector("main").scrollTop=0;window.scrollTo(0,0)});
+window.addEventListener("hashchange",function(){
+ var params=new URLSearchParams(location.hash.replace(/^#/,""));
+ var requested=Number(params.get("lesson")),requestedTab=params.get("tab");
+ if(Number.isInteger(requested)&&requested>=1&&requested<=13){
+  var mode=["slides","video","practice","quiz"].includes(requestedTab)?requestedTab:"slides";
+  if(current!==requested||tab!==mode){tab=mode;showLesson(requested,true)}
+ }else if(current!==0)home();
+});
 document.getElementById("sidebarToggle").addEventListener("click",function(){toggleSidebar()});
 try{toggleSidebar(localStorage.getItem("office-class-sidebar")==="closed")}catch(err){toggleSidebar(false)}
 var deepLink=new URLSearchParams(location.hash.replace(/^#/,""));
