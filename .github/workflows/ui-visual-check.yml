@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [office-class-website]
-    paths: [.github/workflows/ui-visual-check.yml]
+    paths: [.github/workflows/ui-visual-check.yml, site-v2.css, index.html]
 jobs:
   visual:
     runs-on: ubuntu-latest
@@ -20,6 +20,9 @@ jobs:
           mkdir -p ui-shots
           "$BROWSER" --headless=new --no-sandbox --disable-dev-shm-usage \
             --hide-scrollbars --window-size=1365,768 --screenshot=ui-shots/lesson-desktop.png \
+            --virtual-time-budget=5000 'http://127.0.0.1:8765/#lesson=1&tab=slides'
+          "$BROWSER" --headless=new --no-sandbox --disable-dev-shm-usage \
+            --hide-scrollbars --window-size=967,768 --screenshot=ui-shots/lesson-laptop-967.png \
             --virtual-time-budget=5000 'http://127.0.0.1:8765/#lesson=1&tab=slides'
           "$BROWSER" --headless=new --no-sandbox --disable-dev-shm-usage \
             --hide-scrollbars --window-size=390,850 --screenshot=ui-shots/lesson-mobile.png \
