@@ -36,7 +36,7 @@ class SitePresentationTests(unittest.TestCase):
         self.assertIn('checked[task.id]',script)
         self.assertNotIn('data-retry',script)
         self.assertNotIn('Пройти ещё раз',script)
-        self.assertIn('saved',script)
+        self.assertIn('Ответ проверен и сохранён',script)
 
     def test_original_powerpoint_only(self):
         html=(ROOT/"index.html").read_text("utf-8")
