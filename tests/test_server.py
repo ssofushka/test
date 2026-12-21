@@ -181,16 +181,20 @@ class AccountTests(unittest.TestCase):
         code,_,_=self.json_call("GET","/api/auth/me",cookie=teacher_cookie)
         self.assertEqual(code,401)
 
-    def test_published_slide_image_can_be_viewed_without_login(self):
-        path = "/slides/01/001.webp"
-        status, content, headers = self.req("GET", path)
+    def test_original_powerpoint_slide_files_are_public(self):
+        # Original PowerPoint remains downloadable; previews are generated
+        # on the user's own computer to preserve exact font metrics.
+        status, content, headers = self.req("GET", "/pptx/01.pptx")
         self.assertEqual(status, 200)
-        self.assertGreater(len(content), 500)
-        self.assertEqual(content[:4], b"RIFF")
-        self.assertEqual(content[8:12], b"WEBP")
-        header_values = {key.lower(): value for key, value in headers.items()}
-        self.assertIn("image/webp", header_values.get("content-type", ""))
-        self.assertIn("max-age", header_values.get("cache-control", ""))
+        self.assertTrue(content.startswith(b"PK\x03\x04"))
+        import zipfile
+        import io
+        self.assertTrue(zipfile.is_zipfile(io.BytesIO(content)))
+        image = server.ROOT / "slides" / "powerpoint" / "01" / "001.png"
+        if image.is_file():
+            status, content, headers = self.req("GET", "/slides/powerpoint/01/001.png")
+            self.assertEqual(status, 200)
+            self.assertTrue(content.startswith(b"\x89PNG\r\n\x1a\n"))
 
     def test_examples_are_teacher_only_and_static_paths_blocked(self):
         for path in ("/examples/01.ods", "/x/../examples/01.ods",
