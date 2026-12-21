@@ -1,50 +1,49 @@
-"""Verify published slide viewer uses rasterized original slide frames."""
-from __future__ import annotations
+"""Presentation publishing must preserve original PPTX and avoid distorted previews."""
 import json
 import re
 import unittest
+import zipfile
 from pathlib import Path
+from scripts.export_powerpoint_slides import COUNTS, validate_pngs, validate_pptx
 
-ROOT = Path(__file__).resolve().parents[1]
-COUNTS = {1:32, 2:19, 3:19, 4:17, 5:9, 6:18, 7:17, 8:18, 9:18,
-          10:19, 11:21, 12:20, 13:16}
+ROOT=Path(__file__).resolve().parents[1]
 
-class PublishedSlides(unittest.TestCase):
+class PresentationPublicationTests(unittest.TestCase):
     def test_slide_controls_and_fidelity(self):
-        html = (ROOT / "index.html").read_text(encoding="utf-8")
-        for marker in ('slidePath(id,n)', 'slide-stage', 'slideImage',
-                       'data-fullscreen', 'data-page-to', 'slide-thumbs',
-                       'Скачать PPTX'):
-            self.assertIn(marker, html, marker)
-        self.assertIn('.webp', html)
-        self.assertNotIn('.pdf#page=', html)
-        self.assertNotIn('Скачать оригинальную презентацию PPTX', html)
+        html=(ROOT/"index.html").read_text("utf-8")
+        for marker in ("slidePath(id,n)","slide-stage","slideImage",
+                       "data-fullscreen","data-page-to","Скачать PPTX"):
+            self.assertIn(marker,html)
+        self.assertIn("slides/powerpoint/",html)
+        self.assertIn(".png",html)
+        self.assertNotIn(".webp",html)
+        self.assertNotIn("pdf#page=",html)
 
-    def test_complete_frame_manifest_when_rendered(self):
-        manifest = ROOT / "slides" / "manifest.json"
+    def test_exact_pptx_archives_remain_untouched(self):
+        self.assertEqual(len(COUNTS),13)
+        self.assertEqual(sum(COUNTS.values()),243)
+        for lesson,count in COUNTS.items():
+            src=ROOT/"pptx"/f"{lesson:02}.pptx"
+            self.assertTrue(src.is_file(),str(src))
+            validate_pptx(src,count)
+            with zipfile.ZipFile(src) as z:
+                self.assertIn("[Content_Types].xml",z.namelist())
+
+    def test_powerpoint_export_only_if_present(self):
+        manifest=ROOT/"slides"/"powerpoint"/"manifest.json"
         if not manifest.is_file():
-            self.skipTest("Slide images are being published by the renderer workflow")
-        info = json.loads(manifest.read_text(encoding="utf-8"))
-        self.assertEqual(info["format"], "webp")
-        self.assertEqual(info["width"], 1920)
-        self.assertEqual(sum(COUNTS.values()), 243)
-        for lesson, count in COUNTS.items():
-            name = f"{lesson:02d}"
-            self.assertEqual(info["pages"][name], count)
-            images = sorted((ROOT / "slides" / name).glob("*.webp"))
-            self.assertEqual(len(images), count)
-            for i, image in enumerate(images, start=1):
-                self.assertEqual(image.name, f"{i:03d}.webp")
-                data = image.read_bytes()
-                self.assertGreater(len(data), 500)
-                self.assertEqual(data[:4], b"RIFF")
-                self.assertEqual(data[8:12], b"WEBP")
-        self.assertEqual(
-            len(list((ROOT / "slides").rglob("*.webp"))), 243
-        )
+            self.assertFalse(list((ROOT/"slides").rglob("powerpoint/**/*.png")))
+            return
+        data=json.loads(manifest.read_text("utf-8"))
+        self.assertEqual(data["renderer"],"Microsoft PowerPoint")
+        for lesson,count in COUNTS.items():
+            folder=ROOT/"slides"/"powerpoint"/f"{lesson:02}"
+            validate_pngs(folder,count)
 
-    def test_no_reflowed_presentation_pdfs(self):
-        self.assertFalse(list((ROOT / "slides").rglob("*.pdf")))
+    def test_lost_layout_converters_not_used_by_browser(self):
+        html=(ROOT/"index.html").read_text("utf-8")
+        self.assertNotIn('src="slides/01/001.webp"',html)
+        self.assertNotIn("LibreOffice PDF",html)
 
-if __name__ == "__main__":
+if __name__=="__main__":
     unittest.main()
