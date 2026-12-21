@@ -102,7 +102,7 @@ var data=window.OFFICE_CLASS_DATA;
 var lessons=data.lessons,side=document.getElementById("sidebar"),root=document.getElementById("content");
 var current=0,tab="slides",page=1,authSession=null,thumbsOpen=false;
 function num(id){return String(id).padStart(2,"0")}
-function slidePath(id,n){return "slides/"+num(id)+"/"+String(n).padStart(3,"0")+".webp"}
+function slidePath(id,n){return "slides/powerpoint/"+num(id)+"/"+String(n).padStart(3,"0")+".png"}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function lesson(id){return lessons.filter(function(x){return x.id===id})[0]}
 function renderSidebar(){side.innerHTML="<h2>Содержание</h2>"+lessons.map(function(l){return '<button class="lessonlink '+(current===l.id?"selected":"")+'" data-lesson="'+l.id+'"><span>'+num(l.id)+'</span>'+esc(l.title)+'</button>'}).join("")}
@@ -157,12 +157,12 @@ function renderPanel(){
    '<span id="slideCounter" class="counter" role="status" aria-live="polite">Слайд '+page+' из '+l.pages+'</span>'+
    '<button type="button" class="button primary" data-page="1" '+(page===l.pages?'disabled':'')+'>Далее →</button></div>'+
    ''+
-   '<div id="slideError" class="warn" hidden>Не удалось загрузить изображение слайда. Можно скачать исходный PPTX выше.</div>'+
+   '<div id="slideError" class="slide-fidelity-message" hidden>Для точного просмотра открой проект через start_demo.py с установленным Microsoft PowerPoint. Исходная презентация доступна по кнопке «Скачать PPTX».</div>'+
    '<details id="slideThumbs" class="slide-thumbs-details" '+(thumbsOpen?'open':'')+'><summary>Все слайды · '+l.pages+'</summary><div class="slide-thumbs">'+thumbHtml+'</div></details>'+
    '</section>';
   var preview=document.getElementById("slideImage");
-  if(preview){preview.addEventListener("error",function(){var error=document.getElementById("slideError");if(error)error.hidden=false});
-    preview.addEventListener("load",function(){var error=document.getElementById("slideError");if(error)error.hidden=true});}
+  if(preview){preview.addEventListener("error",function(){var error=document.getElementById("slideError");if(error)error.hidden=false;var stage=document.getElementById("slideStage");if(stage)stage.classList.add("slide-unavailable")});
+    preview.addEventListener("load",function(){var error=document.getElementById("slideError");if(error)error.hidden=true;var stage=document.getElementById("slideStage");if(stage)stage.classList.remove("slide-unavailable")});}
  }else if(tab==="video"){
   p.innerHTML='<section class="panel video"><h2>Видеоурок</h2><p class="meta">Короткое объяснение темы с анимацией таблиц и формул.</p><video controls preload="metadata" playsinline src="videos/'+num(l.id)+'.mp4">Для просмотра открой файл MP4 из папки videos.</video><a class="button" href="videos/'+num(l.id)+'.mp4" download>Скачать видео ↓</a></section>';
  }else if(tab==="practice"){
