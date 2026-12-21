@@ -1,0 +1,19 @@
+name: Test macOS PowerPoint slide rasterization
+on:
+  push:
+    branches: [office-class-website]
+    paths:
+      - scripts/pdf_to_png.swift
+      - tests/test_mac_export.py
+      - .github/workflows/test-macos-slide-export.yml
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Confirm native PDFKit exports 1920x1080 slide image
+        run: python3 -m unittest discover -s tests -p test_mac_export.py -v
