@@ -128,3 +128,43 @@ main{padding-top:18px;padding-bottom:24px}
 @media(max-width:700px){.pairs-grid{grid-template-columns:1fr}.trainer-feedback-list{grid-template-columns:1fr}.trainer-actions{flex-wrap:wrap}.trainer-actions button{flex:1}.trainer-top{padding:18px}.trainer-workzone{min-height:0}.match-option{min-height:46px}}
 
 .trainer-right-answer{font-size:12px;border-top:1px solid #e6e9d8;padding-top:7px;margin-top:3px;color:#604c29;line-height:1.55}.trainer-right-answer code{white-space:normal;overflow-wrap:anywhere;font-weight:800;color:#2d593e}
+
+
+/* Course header */
+.top{height:70px;padding:0 clamp(12px,2vw,24px);display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,auto) minmax(0,1fr);align-items:center;gap:14px}
+.top-left{display:flex;align-items:center;justify-content:flex-start;gap:12px;min-width:0}
+.top-right{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0}
+.top-course-title{text-align:center;white-space:nowrap;line-height:1.2;color:#fff;font-size:15px;font-weight:800}
+.top-course-title span{font-size:12px;color:#b9d8c2;font-weight:500;white-space:nowrap}
+.top-left .brand-link{white-space:nowrap;display:inline-flex;font-size:clamp(17px,2vw,22px)}
+.top-left .toggle-sidebar{background:#245d40;border:1px solid #3e7855;padding:9px 13px;border-radius:10px;font-size:13px;font-weight:700;white-space:nowrap}
+.top-left .toggle-sidebar:hover{background:#35724e}
+.top-right .teacher-menu{margin:0;color:#e4f2e8;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:700}
+.top-right #homeButton{white-space:nowrap;flex-shrink:0}
+.top-right #homeButton .nav-icon{height:23px;width:23px}
+.layout{height:calc(100vh - 70px)}
+.slide-stage .slide-float-controls{pointer-events:auto}
+@media(min-width:1350px){.top-left{gap:16px}.top{gap:22px}}
+@media(max-width:1100px){
+ .top{grid-template-columns:minmax(0,1fr) auto;gap:10px}
+ .top-course-title{display:none}
+ .top-right .teacher-menu{max-width:130px}
+}
+@media(max-width:680px){
+ .top{min-height:70px;height:auto;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:9px 12px}
+ .top-left{flex:1;gap:9px;min-width:0}
+ .top-left .brand-link{font-size:18px}
+ .top-left .toggle-sidebar{padding:7px 10px;font-size:12px}
+ .top-right{justify-content:flex-end}
+ .top-right #homeButton{display:none}
+ .top-right .teacher-menu{max-width:120px}
+ .layout{height:auto}
+}
+.mission-checked{margin:0 clamp(17px,3vw,28px);padding:20px;border-radius:12px;border:1px solid #cfe7d5;background:#f0f8f2}
+.mission-checked.is-wrong{background:#fff8ee;border-color:#edcd94}
+.mission-result-heading{font-size:20px;font-weight:900;color:#236b41}
+.is-wrong .mission-result-heading{color:#aa632a}
+.mission-checked p{margin:10px 0;color:#4e6f5a}
+.mission-locked{margin-top:14px;font-size:12px;color:#6b816e;border-top:1px solid #dfece4;padding-top:12px}
+.trainer-stepdot:disabled{opacity:.55;cursor:not-allowed}
+.trainer-result-actions [data-retry]{display:none}
