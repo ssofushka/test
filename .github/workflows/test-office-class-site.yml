@@ -12,6 +12,9 @@ on:
       - teacher-v2.css
       - teacher.html
       - start_demo.py
+      - scripts/export_powerpoint_slides.py
+      - scripts/pdf_to_png.swift
+      - scripts/export_powerpoint_windows.ps1
       - account.html
       - login.html
       - server.py
@@ -55,7 +58,7 @@ jobs:
         run: |
           node --check interactive.js
           node --check account-v2.js
-          python -m py_compile server.py course_exercises.py
+          python -m py_compile server.py course_exercises.py scripts/export_powerpoint_slides.py
       - name: Check site resources
         run: |
           python - <<'PY'
@@ -71,7 +74,7 @@ jobs:
           assert not list(Path('slides').glob('*.pdf')), 'Lossy slide PDFs still present'
           html = Path('index.html').read_text('utf-8')
           assert '.pdf#page=' not in html, 'Student page still embeds shifted presentation PDFs'
-          assert '.webp' in html and 'slideImage' in html, 'Slide image viewer is missing'
+          assert 'slides/powerpoint/' in html and '.png' in html and 'slideImage' in html, 'Original PowerPoint slide viewer is missing'
           for key in ('home','theory','video','practice','check'):
               assert Path(f'assets/icons/{key}.svg').is_file(),key
           for lesson in list(range(1,5))+list(range(6,13)):
