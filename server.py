@@ -237,7 +237,7 @@ def load_progress(db, user_id):
         })
     result = {
         "viewed": sum(x["visited"] for x in lessons),
-        "trained": sum(x["missions_finished"] or x["attempts"] > 0 for x in lessons),
+        "trained": sum(x["missions_finished"] or (x["missions_checked"] == 0 and x["attempts"] > 0) for x in lessons),
         "accepted": sum(x["submission_status"] == "accepted" for x in lessons),
         "awaiting_review": sum(x["submission_status"] == "submitted" for x in lessons),
         "needs_revision": sum(x["submission_status"] == "revision" for x in lessons),
