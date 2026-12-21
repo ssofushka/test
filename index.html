@@ -93,7 +93,7 @@ main{min-width:0;overflow:auto;padding:28px clamp(16px,3vw,48px)}
 <script src="interactive.js"></script>
 </head>
 <body>
-<header class="top"><a class="brand brand-link" href="#home" id="brandHome" aria-label="На главную Office Class">▦ OFFICE <em>CLASS</em></a><button type="button" class="toggle-sidebar" id="sidebarToggle" aria-expanded="true" aria-controls="sidebar">⟨ Свернуть содержание</button><small>Офисные технологии · LibreOffice Calc</small><a class="teacher-menu" id="accountLink" href="login.html">Войти</a><button class="button" id="homeButton"><img class="nav-icon" src="assets/icons/home.svg" alt="" aria-hidden="true"> Главная</button></header>
+<header class="top"><div class="top-left"><a class="brand brand-link" href="#home" id="brandHome" aria-label="На главную Office Class">▦ OFFICE <em>CLASS</em></a><button type="button" class="toggle-sidebar" id="sidebarToggle" aria-expanded="true" aria-controls="sidebar">☰ Содержание</button></div><div class="top-course-title">Офисные технологии <span>· LibreOffice Calc</span></div><div class="top-right"><a class="teacher-menu" id="accountLink" href="login.html">Войти</a><button class="button" id="homeButton"><img class="nav-icon" src="assets/icons/home.svg" alt="" aria-hidden="true"> Главная</button></div></header>
 <div class="layout"><aside id="sidebar"></aside><main><div class="wrap" id="content"></div></main></div>
 <script>
 (function(){
@@ -126,7 +126,7 @@ function toggleSidebar(force){
  panel.inert=collapsed;
  panel.setAttribute("aria-hidden",collapsed?"true":"false");
  button.setAttribute("aria-expanded",collapsed?"false":"true");
- button.textContent=collapsed?"☰ Содержание":"⟨ Свернуть содержание";
+ button.textContent=collapsed?"☰ Содержание":"☰ Содержание";
  try{localStorage.setItem("office-class-sidebar",collapsed?"closed":"open")}catch(err){}
 }
 async function markLessonVisited(lessonId){
@@ -147,7 +147,7 @@ function renderPanel(){
   var thumbHtml=Array.from({length:l.pages},function(_,i){var n=i+1;
    return '<button type="button" class="slide-thumb '+(n===page?'active':'')+'" data-page-to="'+n+'" aria-label="Открыть слайд '+n+'" '+(n===page?'aria-current="true"':'')+'><img loading="lazy" decoding="async" src="'+slidePath(l.id,n)+'" alt=""><span>'+n+'</span></button>';
   }).join("");
-  p.innerHTML='<section class="panel slides-panel"><div class="controls"><div><h2>Презентация</h2><p class="meta">Слайды оригинальной презентации · '+l.pages+' шт.</p></div><a class="button" href="'+presentation+'" download>↓ Скачать PPTX</a></div>'+
+  p.innerHTML='<section class="panel slides-panel"><div class="controls"><div><h2>Презентация</h2><p class="meta">'+l.pages+' слайдов</p></div><a class="button" href="'+presentation+'" download>↓ Скачать PPTX</a></div>'+
    '<div class="slide-stage" id="slideStage" aria-label="Просмотр слайдов">'+
    '<img id="slideImage" src="'+slidePath(l.id,page)+'" alt="Слайд '+page+' из '+l.pages+'" draggable="false" decoding="async">'+
    '<button type="button" class="slide-fullscreen" data-fullscreen="true" title="Открыть на весь экран" aria-label="Открыть презентацию на весь экран">⛶</button>'+
@@ -156,7 +156,7 @@ function renderPanel(){
    '<div class="slide-toolbar"><button type="button" class="button" data-page="-1" '+(page===1?'disabled':'')+'>← Назад</button>'+
    '<span id="slideCounter" class="counter" role="status" aria-live="polite">Слайд '+page+' из '+l.pages+'</span>'+
    '<button type="button" class="button primary" data-page="1" '+(page===l.pages?'disabled':'')+'>Далее →</button></div>'+
-   '<p class="note">Листай стрелками на клавиатуре или кнопками. Для демонстрации на экране нажми ⛶. Слайды отображаются целыми изображениями, поэтому шрифты и переносы не зависят от браузера.</p>'+
+   ''+
    '<div id="slideError" class="warn" hidden>Не удалось загрузить изображение слайда. Можно скачать исходный PPTX выше.</div>'+
    '<details id="slideThumbs" class="slide-thumbs-details" '+(thumbsOpen?'open':'')+'><summary>Все слайды · '+l.pages+'</summary><div class="slide-thumbs">'+thumbHtml+'</div></details>'+
    '</section>';
@@ -170,7 +170,7 @@ function renderPanel(){
   var template=l.id===5
    ? '<div class="resource-row"><a class="button primary" href="templates/05-v1.ods" download>↓ Заготовка — вариант 1 (ODS)</a><a class="button primary" href="templates/05-v2.ods" download>↓ Заготовка — вариант 2 (ODS)</a></div><p class="note">Выбери вариант, который выдал преподаватель. Обе заготовки содержат исходные листы и формулы.</p>'
    : '<div class="resource-row"><a class="button primary" href="templates/'+num(l.id)+'.ods" download>↓ Скачать заготовку (ODS)</a></div>';
-  var bank=l.id===13?'<div class="resource-group"><h3>Материалы итогового проекта</h3><div class="resource-row"><a class="button" href="tasks/13-bank.pdf" target="_blank" rel="noopener">Банк тем проекта ↗</a><a class="button" href="tasks/13-bank.pdf" download>↓ Скачать банк тем (PDF)</a></div><p class="note">Итоговый дашборд каждый ученик создаёт самостоятельно.</p></div>':'';
+  var bank=l.id===13?'<div class="resource-group"><h3>Темы итогового проекта</h3><div class="resource-row"><a class="button" href="tasks/13-bank.pdf" target="_blank" rel="noopener">Открыть список тем ↗</a><a class="button" href="tasks/13-bank.pdf" download>↓ Скачать список тем</a></div></div>':'';
   var upload='<div class="resource-group"><h3>Сдать работу преподавателю</h3><p class="note">Работа привязывается к твоему аккаунту. Максимум 20 МБ, форматы: ODS, XLSX, XLS, PDF, ZIP.</p><form id="submitWork" style="display:none"><label for="workFile">Файл выполненной работы</label><input id="workFile" type="file" name="file" accept=".ods,.xlsx,.xls,.pdf,.zip" required><input type="hidden" name="lesson_id" value="'+l.id+'"><div class="resource-row" style="margin-top:12px"><button type="submit" class="button primary" disabled>Отправить на проверку</button></div></form><div id="uploadHelp" class="note" role="status" aria-live="polite">Проверяем учётную запись…</div></div>';
   p.innerHTML='<section class="panel"><div class="controls"><div><h2>Практическое задание</h2><p class="meta">Оригинальное условие задания и заготовка LibreOffice Calc</p></div><div class="controls"><a class="button" href="'+assignment+'" target="_blank" rel="noopener">Открыть PDF ↗</a><a class="button" href="'+assignment+'" download>↓ Скачать задание (PDF)</a></div></div><div class="frame"><iframe title="Задание к теме '+l.id+'" src="'+assignment+'#toolbar=0"></iframe></div><div class="resource-group"><h3>Файл для выполнения работы</h3>'+template+'</div>'+bank+upload+'</section>';
   checkUploadAvailability();
@@ -278,7 +278,7 @@ document.addEventListener("submit",async function(event){
  finally{button.disabled=false}
 });
 document.addEventListener("toggle",function(e){if(e.target.id==="slideThumbs")thumbsOpen=e.target.open},true);
-document.addEventListener("keydown",function(e){if(!current||tab!=="slides"||e.target.matches("input,textarea"))return;if(e.key==="ArrowLeft")goPage(-1);if(e.key==="ArrowRight")goPage(1)});
+document.addEventListener("keydown",function(e){if(!current||tab!=="slides"||e.target.matches("input,textarea"))return;if(e.key==="Escape"&&document.fullscreenElement)document.exitFullscreen()});
 document.getElementById("brandHome").addEventListener("click",function(event){event.preventDefault();home();document.querySelector("main").scrollTop=0;window.scrollTo(0,0)});
 document.getElementById("sidebarToggle").addEventListener("click",function(){toggleSidebar()});
 try{toggleSidebar(localStorage.getItem("office-class-sidebar")==="closed")}catch(err){toggleSidebar(false)}
