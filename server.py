@@ -304,7 +304,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Referrer-Policy", "same-origin")
         self.send_header("X-Frame-Options", "SAMEORIGIN")
         pathname = unquote(urlsplit(self.path).path)
-        if re.fullmatch(r"/slides/powerpoint/[0-9]{2}/[0-9]{3}\.png", pathname):
+        if re.fullmatch(r"/slides/(?:preview|powerpoint)/[0-9]{2}/[0-9]{3}\.png", pathname):
             self.send_header("Cache-Control", "public, max-age=3600")
         else:
             self.send_header("Cache-Control", "no-store")

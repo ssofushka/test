@@ -22,7 +22,6 @@ on:
       - examples/**
       - pptx/**
       - slides/**
-      - .github/workflows/restore-original-pptx.yml
       - assets/icons/**
       - .github/workflows/test-office-class-site.yml
   workflow_dispatch:
@@ -70,11 +69,11 @@ jobs:
                   path=Path(name);assert path.is_file() and path.stat().st_size>1000,name
               if lesson!=5:
                   assert Path(f'templates/{id}.ods').is_file(),id
-          # Converted PDFs distorted typography and must not be published.
-          assert not list(Path('slides').glob('*.pdf')), 'Lossy slide PDFs still present'
+          # All static previews are committed and work without native slide software.
+          assert len(list(Path('slides/preview').glob('*/*.png'))) == 243
           html = Path('index.html').read_text('utf-8')
           assert '.pdf#page=' not in html, 'Student page still embeds shifted presentation PDFs'
-          assert 'slides/powerpoint/' in html and '.png' in html and 'slideImage' in html, 'Original PowerPoint slide viewer is missing'
+          assert 'slides/preview/' in html and '.png' in html and 'slideImage' in html, 'Bundled presentation preview is missing'
           for key in ('home','theory','video','practice','check'):
               assert Path(f'assets/icons/{key}.svg').is_file(),key
           for lesson in list(range(1,5))+list(range(6,13)):

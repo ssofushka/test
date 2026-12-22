@@ -81,6 +81,24 @@ def main():
                 s.get_by_text("Пароль успешно изменён",exact=False).wait_for()
                 print("Teacher/student account flow: OK",flush=True)
 
+                # Every lesson starts from its original first slide and can reach the last.
+                for lesson_id, count in enumerate([32,19,19,17,9,18,17,18,18,19,21,20,16], 1):
+                    s.goto(url+f"/index.html#lesson={lesson_id}&tab=slides")
+                    s.wait_for_function("document.querySelector('#slideImage')?.naturalWidth > 0")
+                    assert s.locator("#slideImage").get_attribute("src").endswith("/001.png")
+                    assert s.locator(".slide-toolbar [data-page='-1']").is_disabled()
+                    assert s.locator("a[download][href^='pptx/']").get_attribute("href") == f"pptx/{lesson_id:02}.pptx"
+                    s.locator(".slide-toolbar [data-page='1']").click()
+                    s.wait_for_function("document.querySelector('#slideImage')?.complete && document.querySelector('#slideImage')?.naturalWidth > 0")
+                    assert s.locator("#slideImage").get_attribute("src").endswith("/002.png")
+                    s.locator("#slideThumbs summary").click()
+                    s.locator(f"[data-page-to='{count}']").click()
+                    s.wait_for_function("document.querySelector('#slideImage')?.complete && document.querySelector('#slideImage')?.naturalWidth > 0")
+                    assert s.locator("#slideImage").get_attribute("src").endswith(f"/{count:03}.png")
+                    assert s.locator(".slide-toolbar [data-page='1']").is_disabled()
+                    assert s.locator("#slideError").is_hidden()
+                print("All 13 presentations open and navigate without local export: OK",flush=True)
+
                 s.goto(url+"/index.html#lesson=1&tab=slides")
                 s.locator("#sidebarToggle").click()
                 assert s.locator("#sidebarToggle").get_attribute("aria-expanded")=="false"

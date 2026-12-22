@@ -18,14 +18,6 @@ import server
 
 
 def main():
-    # Original PowerPoint export is a one-time local operation, not a reconstruction.
-    if os.environ.get("OFFICE_SKIP_POWERPOINT_EXPORT") != "1":
-        try:
-            from scripts.export_powerpoint_slides import render_all
-            render_all()
-        except Exception as error:
-            print("Презентации пока нельзя показать точно: " + str(error), flush=True)
-            print("PPTX доступны без изменений; для полного просмотра нужен PowerPoint.", flush=True)
     try:
         site = server.create_server("127.0.0.1", 8000)
     except OSError:

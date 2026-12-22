@@ -102,7 +102,7 @@ var data=window.OFFICE_CLASS_DATA;
 var lessons=data.lessons,side=document.getElementById("sidebar"),root=document.getElementById("content");
 var current=0,tab="slides",page=1,authSession=null,thumbsOpen=false;
 function num(id){return String(id).padStart(2,"0")}
-function slidePath(id,n){return "slides/powerpoint/"+num(id)+"/"+String(n).padStart(3,"0")+".png"}
+function slidePath(id,n){return "slides/preview/"+num(id)+"/"+String(n).padStart(3,"0")+".png"}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function lesson(id){return lessons.filter(function(x){return x.id===id})[0]}
 function renderSidebar(){side.innerHTML="<h2>Содержание</h2>"+lessons.map(function(l){return '<button class="lessonlink '+(current===l.id?"selected":"")+'" data-lesson="'+l.id+'"><span>'+num(l.id)+'</span>'+esc(l.title)+'</button>'}).join("")}
@@ -155,18 +155,23 @@ function renderPanel(){
    '<div class="slide-stage" id="slideStage" aria-label="Просмотр слайдов">'+
    '<img id="slideImage" src="'+slidePath(l.id,page)+'" alt="Слайд '+page+' из '+l.pages+'" draggable="false" decoding="async">'+
    '<button type="button" class="slide-fullscreen" data-fullscreen="true" title="Открыть на весь экран" aria-label="Открыть презентацию на весь экран">⛶</button>'+
-   '<div class="slide-float-controls"><button type="button" data-page="-1" aria-label="Предыдущий слайд">←</button><span id="slideFloatCount">'+page+' / '+l.pages+'</span><button type="button" data-page="1" aria-label="Следующий слайд">→</button></div>'+
+   '<div class="slide-float-controls"><button type="button" data-page="-1" '+(page===1?'disabled':'')+' aria-label="Предыдущий слайд">←</button><span id="slideFloatCount">'+page+' / '+l.pages+'</span><button type="button" data-page="1" '+(page===l.pages?'disabled':'')+' aria-label="Следующий слайд">→</button></div>'+
    '</div>'+
    '<div class="slide-toolbar"><button type="button" class="button" data-page="-1" '+(page===1?'disabled':'')+'>← Назад</button>'+
    '<span id="slideCounter" class="counter" role="status" aria-live="polite">Слайд '+page+' из '+l.pages+'</span>'+
    '<button type="button" class="button primary" data-page="1" '+(page===l.pages?'disabled':'')+'>Далее →</button></div>'+
    ''+
-   '<div id="slideError" class="slide-fidelity-message" hidden>Для точного просмотра открой проект через start_demo.py с установленным Microsoft PowerPoint. Исходная презентация доступна по кнопке «Скачать PPTX».</div>'+
+   '<div id="slideError" class="slide-fidelity-message" hidden>Не удалось загрузить слайд. Презентацию можно скачать в формате PPTX.</div>'+
    '<details id="slideThumbs" class="slide-thumbs-details" '+(thumbsOpen?'open':'')+'><summary>Все слайды · '+l.pages+'</summary><div class="slide-thumbs">'+thumbHtml+'</div></details>'+
    '</section>';
   var preview=document.getElementById("slideImage");
-  if(preview){preview.addEventListener("error",function(){var error=document.getElementById("slideError");if(error)error.hidden=false;var stage=document.getElementById("slideStage");if(stage)stage.classList.add("slide-unavailable")});
-    preview.addEventListener("load",function(){var error=document.getElementById("slideError");if(error)error.hidden=true;var stage=document.getElementById("slideStage");if(stage)stage.classList.remove("slide-unavailable")});}
+  if(preview){
+    var error=document.getElementById("slideError"),stage=document.getElementById("slideStage");
+    function setSlideError(failed){error.hidden=!failed;stage.classList.toggle("slide-unavailable",failed)}
+    preview.addEventListener("error",function(){setSlideError(true)});
+    preview.addEventListener("load",function(){setSlideError(false)});
+    if(preview.complete)setSlideError(!preview.naturalWidth);
+  }
  }else if(tab==="video"){
   p.innerHTML='<section class="panel video"><h2>Видеоурок</h2><p class="meta">Короткое объяснение темы с анимацией таблиц и формул.</p><video controls preload="metadata" playsinline src="videos/'+num(l.id)+'.mp4">Для просмотра открой файл MP4 из папки videos.</video><a class="button" href="videos/'+num(l.id)+'.mp4" download>Скачать видео ↓</a></section>';
  }else if(tab==="practice"){
@@ -282,7 +287,7 @@ document.addEventListener("submit",async function(event){
  finally{button.disabled=false}
 });
 document.addEventListener("toggle",function(e){if(e.target.id==="slideThumbs")thumbsOpen=e.target.open},true);
-document.addEventListener("keydown",function(e){if(!current||tab!=="slides"||e.target.matches("input,textarea"))return;if(e.key==="Escape"&&document.fullscreenElement)document.exitFullscreen()});
+document.addEventListener("keydown",function(e){if(!current||tab!=="slides"||e.target.matches("input,textarea"))return;if(e.key==="Escape"&&document.fullscreenElement)document.exitFullscreen();else if(e.key==="ArrowLeft"){e.preventDefault();goPage(-1)}else if(e.key==="ArrowRight"){e.preventDefault();goPage(1)}});
 document.getElementById("brandHome").addEventListener("click",function(event){event.preventDefault();home();document.querySelector("main").scrollTop=0;window.scrollTo(0,0)});
 window.addEventListener("hashchange",function(){
  var params=new URLSearchParams(location.hash.replace(/^#/,""));

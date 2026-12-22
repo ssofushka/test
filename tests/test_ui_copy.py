@@ -38,9 +38,9 @@ class SitePresentationTests(unittest.TestCase):
         self.assertNotIn('Пройти ещё раз',script)
         self.assertIn('Ответ проверен и сохранён',script)
 
-    def test_original_powerpoint_only(self):
+    def test_original_powerpoint_and_bundled_preview(self):
         html=(ROOT/"index.html").read_text("utf-8")
-        self.assertIn('slides/powerpoint/',html)
+        self.assertIn('slides/preview/',html)
         self.assertNotIn('.webp',html)
         self.assertIn('pptx/',html)
 

@@ -14,8 +14,8 @@ body.sidebar-collapsed #sidebar>*{display:none}
 main .wrap{max-width:1280px}
 .slide-stage{width:100%;aspect-ratio:16/9;height:auto;max-height:min(56dvh,670px);min-height:0;margin:10px auto 8px;display:flex;align-items:center;justify-content:center}
 .slide-stage>img{max-width:100%;max-height:min(56dvh,670px);height:auto;width:auto;aspect-ratio:16/9;object-fit:contain}
-.slide-toolbar{display:none}
-.slide-stage .slide-float-controls{display:flex;position:absolute;bottom:10px;left:50%;transform:translateX(-50%);align-items:center;gap:14px;background:#082818dd;border-radius:40px;padding:6px 12px;color:#fff;font-size:14px;font-weight:700;z-index:4;backdrop-filter:blur(8px)}
+.slide-toolbar{display:flex}
+.slide-stage .slide-float-controls{display:none;position:absolute;bottom:10px;left:50%;transform:translateX(-50%);align-items:center;gap:14px;background:#082818dd;border-radius:40px;padding:6px 12px;color:#fff;font-size:14px;font-weight:700;z-index:4;backdrop-filter:blur(8px)}
 .slide-float-controls button{width:42px;height:42px;background:#fff;color:#19452d}
 .slide-float-controls button:hover{background:#dcefe1}
 .slide-stage .slide-fullscreen{z-index:5}
@@ -184,3 +184,9 @@ main{padding-top:18px;padding-bottom:24px}
 .slide-stage.slide-unavailable .slide-fullscreen{display:none!important}
 .slide-fidelity-message{margin-top:12px;padding:13px;border-radius:9px;border:1px solid #d5e7db;background:#f0f7f2;color:#335d42;font-size:13px}
 .slide-fidelity-message[hidden]{display:none}
+
+/* Keep slide navigation below the page, without covering its content. */
+.slide-stage:fullscreen{max-height:none;aspect-ratio:auto}
+.slide-stage:fullscreen>img{max-height:100vh;max-width:100vw}
+.slide-stage:fullscreen .slide-float-controls{display:flex}
+.slide-toolbar{margin:8px 0 2px}

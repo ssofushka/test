@@ -1,0 +1,59 @@
+{
+  "renderer": "LibreOffice Impress (static preview)",
+  "source": "original user-supplied PPTX, unchanged",
+  "lessons": {
+    "01": {
+      "pages": 32,
+      "sha256": "3a49652b4616cfac7153a3ea7c9484c9eeb137d4b3fdaeae50169f3b94b2c8f8"
+    },
+    "02": {
+      "pages": 19,
+      "sha256": "c1433b72629f0d6eee99aefa1608ef3a16e77e1bdab9ef6c6f8c19000db358f6"
+    },
+    "03": {
+      "pages": 19,
+      "sha256": "19dafdca7ea8f3449d63ae0c03196efbf11e9dd490cbef6604ce58146d44f8c8"
+    },
+    "04": {
+      "pages": 17,
+      "sha256": "78a471abca836ac95c28b5f0867f0375d8830887076d9e6a5ac0bdf8ae12545e"
+    },
+    "05": {
+      "pages": 9,
+      "sha256": "44aac9755c8ed9fcdbbb180a188ccb17f230d86d87a8f546b1a91b1db1e59876"
+    },
+    "06": {
+      "pages": 18,
+      "sha256": "d04b087b14c9d5773a8d3b109e433a1ebdac0241fccb16ff9efc015c323692e1"
+    },
+    "07": {
+      "pages": 17,
+      "sha256": "dbd197be92510741ba7ac6e8fd283c5dd750f7e53ffa4f2b5286375ee88adfd9"
+    },
+    "08": {
+      "pages": 18,
+      "sha256": "024fb18c40c239afe23b26dbc222dea7f3df1c36d98a647668f357e816545dff"
+    },
+    "09": {
+      "pages": 18,
+      "sha256": "968b1daf1af548d8de9a83cdb1bc97278581872b0596451cd3633e3151e7ca9e"
+    },
+    "10": {
+      "pages": 19,
+      "sha256": "6a4975a999d5cd497bc74ae774b0bf784c1c6a2826b57b070b9083561240e4a4"
+    },
+    "11": {
+      "pages": 21,
+      "sha256": "b4eb09a1fe22360235c8c320eec717d04a1074c2384bfb8ea83aace23dc82ac5"
+    },
+    "12": {
+      "pages": 20,
+      "sha256": "98c2f0c351fa9c855ec974381528f16167a8ff3fb9734ec403d21137226c14a0"
+    },
+    "13": {
+      "pages": 16,
+      "sha256": "c76e5fbda30c3cb2ccb1e1faf7ee7bc546dc291007890f65cc1551bf7b5778b8"
+    }
+  },
+  "source_commit": "34ec380d935596cccb2ec4d7047f0b8306d1bb92"
+}
